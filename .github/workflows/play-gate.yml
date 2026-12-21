@@ -1,6 +1,7 @@
 # The release gate for a Play app, run every hour by the app's own workflow (tools/gate.py has the rules):
-# sends a tested internal build to production, widens it stage by stage, and halts it on a blocker issue or
-# on Play's crash and ANR rates. In the app's "dry-run" mode (registry/apps.toml) it only says what it
+# Ella's store gate for any app: sends a tested internal build to production on a train day, widens it stage
+# by stage on hours and, with learner data, learners, and halts it on a blocker, stuck learners, crashes
+# (Crashlytics or Play's rates). In the app's "dry-run" mode (registry/apps.toml) it only says what it
 # would do and asks Play whether that would go through.
 #
 #   on:
@@ -9,23 +10,24 @@
 #   jobs:
 #     gate:
 #       uses: navgurukul/technical-os/.github/workflows/play-gate.yml@v1
-#       permissions: { contents: read, issues: read, deployments: write }
+#       permissions: { contents: read, issues: read, actions: read, deployments: write }
 #       with:
 #         frozen: ${{ vars.RELEASE_FREEZE == 'true' }}
+#         held: ${{ vars.RELEASE_HOLD }}
 #       secrets: inherit   # PLAY_SERVICE_ACCOUNT (play environment), SLACK_ALERTS_WEBHOOK (optional)
 name: Release gate (Play)
 
 on:
   workflow_call:
     inputs:
+      held:
+        description: Builds held by a person (the repo variable RELEASE_HOLD, a comma list of version codes or tags).
+        type: string
+        default: ""
       frozen:
         description: Releases frozen (no start or widening; halts still go).
         type: boolean
         default: false
-      health-command:
-        description: Optional command, run in the app's checkout, whose failure holds every step forward.
-        type: string
-        default: ""
       kit-ref:
         type: string
         default: v1
@@ -33,6 +35,7 @@ on:
 permissions:
   contents: read
   issues: read
+  actions: read
   deployments: write
 
 concurrency:
@@ -47,6 +50,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          fetch-depth: 0
+          filter: blob:none
           lfs: false
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -60,24 +65,19 @@ jobs:
         with:
           play: "true"
 
-      - name: The app's health command
-        id: health
-        if: inputs.health-command != ''
-        env:
-          COMMAND: ${{ inputs.health-command }}
-        run: |
-          if bash -c "$COMMAND"; then echo "result=ok" >> "$GITHUB_OUTPUT"; else echo "result=fail" >> "$GITHUB_OUTPUT"; fi
-
       - name: Check, and take the step the gate decides on
         env:
           GH_TOKEN: ${{ github.token }}
           PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT }}
-          HEALTH: ${{ steps.health.outputs.result || 'none' }}
+          CRASHLYTICS_SERVICE_ACCOUNT: ${{ secrets.CRASHLYTICS_SERVICE_ACCOUNT }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          USAGE_TOKEN: ${{ secrets.USAGE_TOKEN }}
+          HELD: ${{ inputs.held }}
           FROZEN: ${{ inputs.frozen }}
           REF: ${{ github.event.repository.default_branch }}
         run: |
           python -I .technical-os/tools/gate.py --registry .technical-os/registry/apps.toml --repo "$GITHUB_REPOSITORY" \
-            --health "$HEALTH" --frozen "$FROZEN" --ref "${REF:-main}" \
+            --frozen "$FROZEN" --held "$HELD" --ref "${REF:-main}" \
             --report "$RUNNER_TEMP/report.md" --decision "$RUNNER_TEMP/decision.json"
           cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
 

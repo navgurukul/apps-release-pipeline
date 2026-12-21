@@ -1,5 +1,5 @@
-# Sends a built Android bundle to a Play testing track: scans it for secrets first (a finding stops it
-# here), uploads it with the Play Developer API, and records the upload in the app's release-gate log,
+# Sends a built Android bundle to a Play testing track: checks it as the app's row asks (16 KB pages, size,
+# required files) and scans it for secrets first (either stops it here), uploads it with the Play Developer API, and records the upload in the app's release-gate log,
 # from which the gate counts the build's hours on internal testing.
 #
 # The app's own workflow builds the signed bundle and keeps it as an artifact, then calls this:
@@ -29,6 +29,10 @@ on:
         default: internal
       notes:
         description: Testers' release notes (at most 500 characters).
+        type: string
+        default: ""
+      version-name:
+        description: The build's version name (1.0.3), so Crashlytics can be asked about it by name.
         type: string
         default: ""
       release-name:
@@ -99,6 +103,10 @@ jobs:
           echo "path=${found[0]}" >> "$GITHUB_OUTPUT"
           echo "package=$(python -I .technical-os/tools/registry.py get --repo "$GITHUB_REPOSITORY" --field package)" >> "$GITHUB_OUTPUT"
 
+      # 16 KB pages, download size and required files, as the app's row asks (tools/bundle_check.py).
+      - name: Check the bundle
+        run: python -I .technical-os/tools/bundle_check.py "${{ steps.bundle.outputs.path }}" --repo "$GITHUB_REPOSITORY" --summary "$GITHUB_STEP_SUMMARY"
+
       - uses: ./.technical-os/actions/scan-build
         with:
           paths: ${{ steps.bundle.outputs.path }}
@@ -123,6 +131,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CODE: ${{ steps.upload.outputs.version_code }}
           TRACK: ${{ inputs.track }}
+          VERSION_NAME: ${{ inputs.version-name }}
           REF: ${{ github.event.repository.default_branch }}
         run: |
           python -I - <<'PY'
@@ -131,7 +140,8 @@ jobs:
           from kit import GitHub, Log
           log = Log(GitHub(os.environ["GITHUB_REPOSITORY"]), ref=os.environ["REF"] or "main")
           code = int(os.environ["CODE"])
-          log.add("upload", code=code, track=os.environ["TRACK"], sha=os.environ["GITHUB_SHA"])
+          log.add("upload", code=code, track=os.environ["TRACK"], sha=os.environ["GITHUB_SHA"],
+                  version_name=os.environ["VERSION_NAME"] or None)
           if os.environ["TRACK"] == "internal":
               log.add("internal", code=code)
           PY

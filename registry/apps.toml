@@ -1,36 +1,81 @@
-# NavGurukul's app registry: one row per app that ships through the Technical OS, plus apps with a gate of
-# their own, listed so the org sees every app in one place.
+# NavGurukul's app registry: one row per app that ships through technical-os, plus apps with a gate of their
+# own, listed so the org sees every app in one place.
 #
-# Owners add and change their own row by pull request; the kit's CI checks every row
+# Every app gets Ella's release foundation (ella_mobile's play-internal.yml, play-production.yml and the
+# workflows around them). The defaults below are Ella's own rules. Each part that needs something only the
+# app can give is switched on in its row once the app gives it:
+#
+#   usage        learner data at an https address of the app's (tools/usage.py has the contract): testers and
+#                learners counted before a build moves on, stuck learners compared with the build before,
+#                learners arriving at the end of a stage, the activity health check, the minimum build
+#   crashlytics  Firebase Crashlytics (project number, Firebase app id): new crashes and crash ratios halt a
+#                build, as on Ella; without it, Play's crash and ANR rates do
+#   health       the hourly health check (urls that must answer, learner activity, DeepSeek balance,
+#                secrets about to run out); a failed or missing run holds every step forward
+#   checks       the commands every pull request must pass (required = true once they pass on main)
+#   bundle       checks on the built bundle before upload: 16 KB pages, download size, required files
+#   min_build    raising the lowest build the app asks for, after a build's watch
+#   limits.native_paths   files that make a build "native": it stays longer at its first stage
+#   limits.train_days     days a build goes to production (Ella: Mon, Thu); [] means any day in the window
+#
+# Owners add and change their own row by pull request; this repo's CI checks every row
 # (python -I tools/registry.py check). The release gate reads an app's row by its repository.
 #
-# A row:
-#   name      what people call the app
-#   repo      owner/name on GitHub; one repository, one app
-#   owners    GitHub logins of the people who answer for its releases
-#   platform  "play" (Google Play) or "desktop-tauri" (a Tauri app updated from GitHub releases)
-#   package   Play only: the package name
-#   proxy     where the app's AI and other paid API calls go, or "none". Keys never ship in an app.
-#   mode      "dry-run": the gate says what it would do and changes nothing (for Play it also asks Play
-#             whether the step would go through). "auto": it takes the step. Start in dry-run; switch once
-#             a few runs read right.
-#   gate      "own" for an app that runs its own gate (left out of the kit's checks)
-#   [apps.<key>.limits]  any limit from [defaults.<platform>] the app needs different
+# A row: name, repo (owner/name; one repository, one app), owners (GitHub logins), platform ("play" or
+# "desktop-tauri"), package (Play), proxy (where AI and other paid calls go, or "none": keys never ship in an
+# app), mode ("dry-run" says what the gate would do; "auto" does it), gate ("own" for an app with its own).
+
+# Days no build starts or widens by itself, for every app (an app adds its own in limits.blackout_dates).
+[calendar]
+blackout_dates = ["2026-12-25", "2027-01-01", "2027-01-26"]
 
 [defaults.play]
-tester_hours = 24                 # hours on internal testing before a build can go to production
-stages = [0.2, 0.5, 1.0]          # share of production at each step
-stage_hours = [24, 24]            # hours at each stage before 1.0 before it widens
-watch_days = 7                    # a build that reached everyone is still halted on a blocker this long
-min_users = 100                   # Play user-days of data before crash and ANR rates count
-crash_rate_max = 0.0109           # Play's user-perceived crash rate "bad behaviour" line
-anr_rate_max = 0.0047             # Play's user-perceived ANR rate "bad behaviour" line
-window = { days = ["Mon", "Tue", "Wed", "Thu", "Fri"], from_hour_ist = 10, to_hour_ist = 17 }
+# Testers: hours on internal, and with learner data, testers and sessions on the build there.
+tester_hours = 20
+tester_min_learners = 3
+tester_min_sessions = 15
+train_days = ["Mon", "Thu"]
+stages = [0.2, 0.5, 1.0]
+# Each stage before 1.0: min_hours there (native_min_hours for a native change), with learner data
+# min_learners and min_sessions counted since the build reached production, and cap_hours, at which it
+# widens anyway while learners still arrive and halts if none came in silence_hours.
+stage_rules = [
+  { at = 0.2, min_hours = 48, min_learners = 6, min_sessions = 30, cap_hours = 96, native_min_hours = 72 },
+  { at = 0.5, min_hours = 24, min_learners = 15, min_sessions = 0, cap_hours = 72 },
+]
+silence_hours = 48
+watch_days = 7
+# Stuck learners: clearly more of them than on the build before (at least stuck_min_learners, stuck_ratio
+# times its share, and fewer than `chance` likely by luck) halts a build.
+stuck_min_learners = 3
+stuck_ratio = 3
+stuck_prior = [1, 20]
+chance = 0.001
+# Crashlytics: a crash on new_crash_min_users phones the build before hasn't had, or clearly more phones crashing.
+new_crash_min_users = 2
+crash_min_users = 3
+crash_ratio = 2
+crash_prior = [1, 20]
+# Play's own rates: Play's "bad behaviour" lines, judged with min_users user-days of data.
+min_users = 100
+crash_rate_max = 0.0109
+anr_rate_max = 0.0047
+health_fresh_hours = 3
+window = { days = ["Mon", "Tue", "Wed", "Thu", "Fri"], from_hour_ist = 10, to_hour_ist = 16 }
 
 [defaults.desktop-tauri]
-tester_hours = 48                 # hours as a prerelease before every installed copy gets it
+tester_hours = 48
+tester_min_learners = 3
+tester_min_sessions = 15
+train_days = ["Mon", "Thu"]
+silence_hours = 48
 watch_days = 7
-window = { days = ["Mon", "Tue", "Wed", "Thu", "Fri"], from_hour_ist = 10, to_hour_ist = 17 }
+stuck_min_learners = 3
+stuck_ratio = 3
+stuck_prior = [1, 20]
+chance = 0.001
+health_fresh_hours = 3
+window = { days = ["Mon", "Tue", "Wed", "Thu", "Fri"], from_hour_ist = 10, to_hour_ist = 16 }
 
 [apps.tidbit]
 name = "Tidbit"
@@ -40,6 +85,12 @@ platform = "play"
 package = "com.navgurukul.tidbit"
 proxy = "Tidbit's API routes on EAS Hosting (src/app/api, tidbit-app.expo.app) hold the Sarvam and Supabase secret keys"
 mode = "dry-run"
+checks = { node = "22", run = ["npx expo lint", "npx tsc --noEmit"], required = false }
+# A change to these can bring native code: the build stays 72 hours at its first stage.
+limits = { native_paths = ["package-lock.json", "app.json", "eas.json"] }
+bundle = { page_16k = true }
+health = { urls = [{ url = "https://tidbit-app.expo.app/api/leaderboard", ok = [200, 401, 403] }], expiry = true }
+# Next: usage (record each session's build, answer tools/usage.py's three requests), then min_build.
 
 [apps.ella-desktop]
 name = "Ella Desktop"
@@ -48,6 +99,12 @@ owners = ["aniket2260", "Souvikdeb2612"]
 platform = "desktop-tauri"
 proxy = "Supabase function ella-desktop (project xoeydvvslyvslvpaajmi) holds the DeepSeek key"
 mode = "dry-run"
+checks = { node = "20", run = ["npx tsc --noEmit", "npx vitest run"], required = false }
+health = { urls = [
+  "https://xoeydvvslyvslvpaajmi.supabase.co/functions/v1/ella-desktop/healthz",
+  "https://xoeydvvslyvslvpaajmi.supabase.co/functions/v1/ella-telemetry/healthz",
+], deepseek = true, expiry = true }
+# Next: usage from the telemetry relay (sessions per version), for testers and stuck learners.
 
 [apps.crumbs]
 name = "Crumbs"
@@ -57,6 +114,12 @@ platform = "play"
 package = "org.navgurukul.crumbs"
 proxy = "none"
 mode = "dry-run"
+# Tests stay out until the app.test.tsx timeouts on main are fixed.
+checks = { node = "24", run = ["npm run lint", "npm run typecheck", "npm run --silent content -- --check"], required = false }
+limits = { native_paths = ["package-lock.json", "app.json", "app.config.js"] }
+bundle = { page_16k = true }
+health = { urls = ["https://navgurukul.github.io/crumbs/content/manifest.json"], expiry = true }
+# Crumbs keeps no learner data by design (no analytics, no server), so it gates on time, Play's rates and blockers.
 
 [apps.ella]
 name = "Ella"

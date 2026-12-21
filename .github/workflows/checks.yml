@@ -1,0 +1,75 @@
+# Checks every pull request, as Ella's checks.yml does: the commands in the app's row (`checks.run` in
+# registry/apps.toml), such as lint, type check and tests, in one job, "All checks". Make
+# "checks / All checks" a required check on the default branch once `checks.required` is true, so a pull
+# request that fails one can't merge. While it is false the commands run and report, and the job passes.
+#
+#   on: { pull_request: {}, push: { branches: [main] } }
+#   jobs:
+#     checks:
+#       uses: navgurukul/technical-os/.github/workflows/checks.yml@v1
+name: Checks
+
+on:
+  workflow_call:
+    inputs:
+      kit-ref:
+        type: string
+        default: v1
+
+permissions:
+  contents: read
+
+jobs:
+  all:
+    name: All checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          lfs: false
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: navgurukul/technical-os
+          ref: ${{ inputs.kit-ref }}
+          path: .technical-os
+          persist-credentials: false
+
+      - name: What this app checks
+        id: cfg
+        run: |
+          cfg="$(python3 -I .technical-os/tools/registry.py get --repo "$GITHUB_REPOSITORY" --field checks)"
+          echo "node=$(jq -r '.node // empty' <<<"$cfg")" >> "$GITHUB_OUTPUT"
+          echo "required=$(jq -r '.required // false' <<<"$cfg")" >> "$GITHUB_OUTPUT"
+          jq -r '.run[]' <<<"$cfg" > "$RUNNER_TEMP/commands"
+          cat "$RUNNER_TEMP/commands"
+
+      - uses: actions/setup-node@v4
+        if: steps.cfg.outputs.node != ''
+        with:
+          node-version: ${{ steps.cfg.outputs.node }}
+          cache: npm
+
+      - name: Install
+        if: steps.cfg.outputs.node != ''
+        run: npm ci
+
+      - name: Run the checks
+        env:
+          REQUIRED: ${{ steps.cfg.outputs.required }}
+        run: |
+          failed=0
+          while IFS= read -r cmd; do
+            [ -n "$cmd" ] || continue
+            echo "::group::$cmd"
+            if bash -c "$cmd"; then
+              echo "- ✅ \`$cmd\`" >> "$GITHUB_STEP_SUMMARY"
+            else
+              failed=1
+              echo "- ❌ \`$cmd\`" >> "$GITHUB_STEP_SUMMARY"
+              if [ "$REQUIRED" = true ]; then echo "::error::$cmd failed."; else echo "::warning::$cmd failed (not required yet: checks.required is false)."; fi
+            fi
+            echo "::endgroup::"
+          done < "$RUNNER_TEMP/commands"
+          if [ "$failed" = 1 ] && [ "$REQUIRED" = true ]; then exit 1; fi

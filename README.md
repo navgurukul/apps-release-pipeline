@@ -6,7 +6,7 @@ repository keeps its own build, its secrets, its limits and its row in the regis
 
 | Part | Status |
 |---|---|
-| **Releases**: secret scans, upload, the release gate, the app registry | First part, in this repo |
+| **Releases**: Ella's release foundation for every app (checks, secret scans, upload, the release gate, health check, daily summary, the app registry) | First part, in this repo |
 | Agents: review, QA on emulators, triage, release notes, growth, run headless in Actions | Later |
 
 Claude's skill for this lives in `navgurukul/claude-plugins` (`navgurukul:technical-os`) and points here.
@@ -17,41 +17,73 @@ public repo. It holds workflows, rules and the registry, never secrets or app da
 
 ## Releases
 
-One way to ship every app: built in CI, scanned for secrets, sent to testers, and taken to everyone by a
-release gate that runs on plain rules, with no AI in the go/no-go. Started from Ella's release setup
-(`navgurukul/ella_mobile`).
+Every app gets the foundation Ella's Play app runs on (`navgurukul/ella_mobile`): built in CI, checked and
+scanned before anything ships, sent to testers, and taken to everyone by a release gate that runs on plain
+rules, with no AI in the go/no-go. The rules are Ella's own. What differs from app to app is its row in
+`registry/apps.toml`: its limits, and which parts it has switched on.
 
 | Piece | What it does |
 |---|---|
+| `.github/workflows/checks.yml` | The app's lint, type check and tests on every pull request, as one job, "All checks". |
 | `.github/workflows/secret-scan.yml` | gitleaks on every pull request and push. Make it a required check. |
-| `.github/workflows/play-upload.yml` | Scans a built Android bundle, uploads it to a Play testing track, records the upload. |
-| `.github/workflows/play-gate.yml` | Hourly: internal → production at 20% → 50% → everyone, or a halt. |
+| `.github/workflows/play-upload.yml` | Checks a built Android bundle (16 KB pages, size, required files), scans it, uploads it to a Play testing track, records the upload. |
+| `.github/workflows/play-gate.yml` | Hourly: internal → production at 20% → 50% → everyone, or a halt; then the minimum build. |
 | `.github/workflows/desktop-draft.yml` | Opens the draft release a Tauri app's builds upload into. |
 | `.github/workflows/desktop-publish.yml` | Scans every file of the draft, then publishes it as a prerelease. |
-| `.github/workflows/desktop-gate.yml` | Hourly: prerelease → latest release, or back on a blocker. |
+| `.github/workflows/desktop-gate.yml` | Hourly: prerelease → latest release, or back on a blocker or stuck learners. |
+| `.github/workflows/health.yml` | Hourly: what the app needs to work still works. A red run holds every release step. |
+| `.github/workflows/daily-summary.yml` | Each morning, one Slack message on where the release stands. |
 | `actions/changes` | Whether the app changed since its last upload, and testers' notes. |
 | `actions/scan-build` | Opens bundles, installers and web builds and scans what ships. |
-| `registry/apps.toml` | Every app: repo, owners, platform, package, proxy, mode, limits. |
+| `registry/apps.toml` | Every app: repo, owners, platform, package, proxy, mode, limits, and the parts it has switched on. |
+
+### What each app switches on
+
+The defaults in `registry/apps.toml` are Ella's limits. Each part below runs once the app's row has it:
+
+| Switch | What it adds | What the app needs |
+|---|---|---|
+| `checks` | The commands a pull request must pass. `required = true` once they pass on main. | Commands that pass. |
+| `bundle` | 16 KB pages (Play refuses updates without them from 1 Feb 2027), download size, required files. | A Play app. |
+| `health` | Addresses that must answer, DeepSeek balance, secrets about to run out, learner activity. | `SECRET_EXPIRY`, `DEEPSEEK_BALANCE_KEY`, `usage` for activity. |
+| `usage` | Testers counted before a start, learners counted at each stage, stuck learners against the build before, a stage that ends with no learners halts. | An https address answering the three requests below, and the secret `USAGE_TOKEN`. |
+| `crashlytics` | New crashes, and clearly more phones crashing, halt a build, as on Ella. Without it Play's crash and ANR rates do. | The Crashlytics SDK in the app, and a key that can read Crashlytics. |
+| `min_build` | After a build's watch, with enough learners on it, it becomes the lowest build the app asks for. | `usage`; the app reading a minimum build. |
+| `limits.native_paths` | A build that changes these files stays longer at its first stage. | Nothing. |
+
+## Learner data
+
+The gate reads counts, never people. An app that wants Ella's learner rules answers three GET requests at
+its `usage.url`, with `Authorization: Bearer <USAGE_TOKEN>` (`tools/usage.py` has the exact shapes):
+
+- `/builds?builds=12,11&since=…&until=…`: for each build, learners, sessions, learners judged, learners
+  stuck, and the last session's time.
+- `/activity?hours=3&weeks=1,2,3`: sessions in the last hours, and in the same hours 1, 2 and 3 weeks ago.
+- `/share?build=12&days=3`: active learners, and how many are on that build or newer.
+
+A Supabase function over the app's own tables is enough. The app has to record each session's build.
 
 ## Onboarding an app
 
 What this repo's maintainers do: nothing per app. What the app's owner does:
 
 1. **Registry row.** Open a pull request here adding the app to `registry/apps.toml`: repo, owners,
-   platform, package (Play), proxy, `mode = "dry-run"`, and any limit that differs from the defaults.
+   platform, package (Play), proxy, `mode = "dry-run"`, the parts it switches on, and any limit that
+   differs from the defaults.
 2. **Caller workflows** in the app's repo, copied from an app that has them (Tidbit and Crumbs for Play,
-   Ella Desktop for Tauri):
-   - `secret-scan.yml`, calling the secret scan here;
-   - a release workflow that builds the app and calls `play-upload.yml` (Play) or `desktop-draft.yml` and
-     `desktop-publish.yml` around the builds (Tauri);
-   - `release-gate.yml`, calling the gate every hour.
+   Ella Desktop for Tauri): `checks.yml`, `secret-scan.yml`, a release workflow that builds the app and
+   calls `play-upload.yml` (Play) or `desktop-draft.yml` and `desktop-publish.yml` around the builds
+   (Tauri), `release-gate.yml`, `health.yml` and `daily-summary.yml`.
 3. **Secrets.** Play apps: an environment named `play` with deployment branches limited to the default
-   branch, holding `PLAY_SERVICE_ACCOUNT` and whatever the build needs (signing keys). Optional:
-   `SLACK_ALERTS_WEBHOOK` for alerts.
+   branch, holding `PLAY_SERVICE_ACCOUNT` and whatever the build needs (signing keys), and
+   `CRASHLYTICS_SERVICE_ACCOUNT` if another key reads Crashlytics. As the row needs: `USAGE_TOKEN`,
+   `DEEPSEEK_BALANCE_KEY`, `SUPABASE_ACCESS_TOKEN` (min build as a Supabase secret),
+   `SLACK_ALERTS_WEBHOOK`.
 4. **A `blocker` label** in the repo. People and the QA agent open issues with it to stop a release.
-5. **Required check.** In the repo's rules for the default branch, require `secret-scan / gitleaks`.
-6. **Dry run first.** Watch the gate's hourly reports in Actions for a few days, then set `mode = "auto"`
-   in the app's row.
+5. **Required checks.** In the repo's rules for the default branch, require `secret-scan / gitleaks`, and
+   `checks / All checks` once its commands pass.
+6. **Dry run first.** Watch the gate's hourly reports and the daily summary for a few days, then set
+   `mode = "auto"` in the app's row.
 
 The `navgurukul:technical-os` skill in `navgurukul/claude-plugins` walks an owner (or Claude) through this.
 
@@ -59,37 +91,66 @@ The `navgurukul:technical-os` skill in `navgurukul/claude-plugins` walks an owne
 
 `tools/gate.py` has the rules; `registry/apps.toml` has the limits.
 
-**Play.** A build on internal testing goes to production at the first stage after `tester_hours`. Each
-stage widens after its `stage_hours`. Steps forward happen only inside the release window (weekdays,
-10:00 to 17:00 IST by default), with no open blocker issue, releases not frozen, and the app's optional
-health command passing. A rollout, or a build that reached everyone in the last `watch_days`, is halted
-at any hour when a blocker issue was opened after it reached production, or when Play's user-perceived
-crash or ANR rate for it is over the limit with at least `min_users` user-days of data. Fewer user-days
-never halt: one crash among twenty people is 5%.
+**Play.** A build on internal testing starts in production at 20% after `tester_hours`, with learner data
+once `tester_min_learners` and `tester_min_sessions` used it, and only on a train day (Ella: Monday and
+Thursday). Each stage has its own rule: `min_hours` there (longer for a native change), the learners and
+sessions it needs, and `cap_hours`, after which it widens anyway if learners still arrive, or halts if
+none has used it in `silence_hours`. Steps forward happen only inside the release window, not on a
+blackout day, with no open blocker, no freeze or hold, and the newest health check green.
+
+A rollout, or a build that reached everyone in the last `watch_days`, is halted at any hour when:
+
+- a blocker issue was opened after it reached production;
+- its learners got stuck clearly more often than on the build before (Ella's test: enough of them, several
+  times as often, and too many to be chance);
+- Crashlytics shows a crash the build before never had, or clearly more phones crashing;
+- Play's crash or ANR rate is over the limit with at least `min_users` user-days. With Crashlytics, as on
+  Ella, Play's rates judge only once everyone has the build.
+
+After its watch, with `min_build`, the build everyone has becomes the minimum once enough active learners
+are on it.
 
 **Tauri desktop.** Installed copies update from `releases/latest/download/latest.json`, and a draft or a
-prerelease is never "latest". So a build goes draft → prerelease (after the secret scan) → latest (after
-`tester_hours` with no blocker). A latest release with a blocker opened in its `watch_days` goes back to a
-prerelease and the stable release before it becomes latest again. Copies that already updated keep it:
-ship a fix. With `tester-feed`, a rolling `testers` release carries each new prerelease's `latest.json`,
-for tester builds whose updater points there.
-
-**Freeze** an app's releases by setting its repository variable `RELEASE_FREEZE` to `true`. Halts still go.
+prerelease is never "latest". So a build goes draft → prerelease (after the secret scan) → latest, after
+`tester_hours`, its testers with learner data, on a train day and under the same holds as Play. A latest
+release with a blocker opened, or stuck learners, in its `watch_days` goes back to a prerelease and the
+stable release before it becomes latest again. Copies that already updated keep it: ship a fix. With
+`tester-feed`, a rolling `testers` release carries each new prerelease's `latest.json`.
 
 **Dry run.** With `mode = "dry-run"` the gate says what it would do in the run's summary and changes
 nothing. For Play it also asks Play whether the step would go through (an edit validated, not committed).
-Slack hears only of steps taken and of failed runs.
 
-The gate keeps what it has done and seen (uploads, stages, promotions) as deployments to a `release-gate`
-environment in the app's repo, so it needs no database and its history shows in the repo.
+The gate keeps what it has done and seen (uploads, stages, promotions, minimum builds) as deployments to a
+`release-gate` environment in the app's repo, so it needs no database and its history shows in the repo.
+
+## Controls
+
+| To | Do |
+|---|---|
+| Stop a release | Open an issue labelled `blocker`. |
+| Hold one build | Add its version code (Play) or tag (desktop) to the repository variable `RELEASE_HOLD`, a comma list. |
+| Freeze every release | Set the repository variable `RELEASE_FREEZE` to `true`. |
+| Skip a day | Add it to `[calendar] blackout_dates` (every app) or the app's `limits.blackout_dates`. |
+
+Halts still go through a freeze, a hold, a blackout day and outside the window.
+
+## Health check and daily summary
+
+`health.yml` runs hourly (the app's workflow must be named `health.yml`). It fails when an address the app
+needs doesn't answer, learner activity drops well below the same hours on earlier weeks, DeepSeek's balance
+is low, or a secret in `SECRET_EXPIRY` (one `NAME=YYYY-MM-DD` a line) has run out; it warns two weeks
+before. While its newest run is red, or older than `health_fresh_hours`, the gate takes no step forward.
+
+`daily-summary.yml` runs the gate without changing anything and tells Slack what it would do next and what
+it waits for.
 
 ## Play access
 
 The app's service account needs, in Play Console → Users and permissions, for that app only: "Release
 apps to testing tracks", "Release to production, exclude devices, and use Play App Signing" and "View app
 information". Its Google Cloud project needs the Google Play Android Developer API and the Google Play
-Developer Reporting API turned on. A Play admin grants these; the key goes in the app repo's `play`
-environment as `PLAY_SERVICE_ACCOUNT`.
+Developer Reporting API turned on, and the Firebase Crashlytics API for `crashlytics`. A Play admin grants
+these; the key goes in the app repo's `play` environment as `PLAY_SERVICE_ACCOUNT`.
 
 ## Secret scanning
 

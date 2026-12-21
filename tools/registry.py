@@ -31,7 +31,7 @@ def main():
             for key, row in reg.get("apps", {}).items():
                 if row.get("gate") == "own":
                     continue  # an app with its own release gate is listed for the org's view only
-                resolve(key, row, reg.get("defaults", {}))
+                resolve(key, row, reg.get("defaults", {}), reg.get("calendar"))
                 repo = row["repo"].lower()
                 if repo in repos:
                     raise RegistryError(f"apps.{key} and apps.{repos[repo]} share {row['repo']}: one repository, one app.")

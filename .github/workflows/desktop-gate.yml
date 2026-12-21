@@ -9,23 +9,24 @@
 #   jobs:
 #     gate:
 #       uses: navgurukul/technical-os/.github/workflows/desktop-gate.yml@v1
-#       permissions: { contents: write, issues: read, deployments: write }
+#       permissions: { contents: write, issues: read, actions: read, deployments: write }
 #       with:
 #         frozen: ${{ vars.RELEASE_FREEZE == 'true' }}
+#         held: ${{ vars.RELEASE_HOLD }}
 #       secrets: inherit   # SLACK_ALERTS_WEBHOOK (optional)
 name: Release gate (desktop)
 
 on:
   workflow_call:
     inputs:
+      held:
+        description: Builds held by a person (the repo variable RELEASE_HOLD, a comma list of version codes or tags).
+        type: string
+        default: ""
       frozen:
         description: Releases frozen (no promotion; halts still go).
         type: boolean
         default: false
-      health-command:
-        description: Optional command, run in the app's checkout, whose failure holds every promotion.
-        type: string
-        default: ""
       kit-ref:
         type: string
         default: v1
@@ -33,6 +34,7 @@ on:
 permissions:
   contents: write
   issues: read
+  actions: read
   deployments: write
 
 concurrency:
@@ -57,23 +59,16 @@ jobs:
 
       - uses: ./.technical-os/actions/setup
 
-      - name: The app's health command
-        id: health
-        if: inputs.health-command != ''
-        env:
-          COMMAND: ${{ inputs.health-command }}
-        run: |
-          if bash -c "$COMMAND"; then echo "result=ok" >> "$GITHUB_OUTPUT"; else echo "result=fail" >> "$GITHUB_OUTPUT"; fi
-
       - name: Check, and take the step the gate decides on
         env:
           GH_TOKEN: ${{ github.token }}
-          HEALTH: ${{ steps.health.outputs.result || 'none' }}
+          USAGE_TOKEN: ${{ secrets.USAGE_TOKEN }}
+          HELD: ${{ inputs.held }}
           FROZEN: ${{ inputs.frozen }}
           REF: ${{ github.event.repository.default_branch }}
         run: |
           python -I .technical-os/tools/gate.py --registry .technical-os/registry/apps.toml --repo "$GITHUB_REPOSITORY" \
-            --health "$HEALTH" --frozen "$FROZEN" --ref "${REF:-main}" \
+            --frozen "$FROZEN" --held "$HELD" --ref "${REF:-main}" \
             --report "$RUNNER_TEMP/report.md" --decision "$RUNNER_TEMP/decision.json"
           cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
 

@@ -1,0 +1,71 @@
+# The hourly health check (tools/health.py), as Ella's ella-health.yml: the addresses the app needs answer,
+# learners still start sessions at the usual rate, DeepSeek still has money for answers, and no secret runs
+# out soon, each as the app's row turns it on (`health` in registry/apps.toml). A failed check turns the run
+# red, and the release gate holds every step forward while the newest run is red or more than a few hours old.
+# Slack hears when it turns bad, every six hours while it stays bad, and when it passes again.
+#
+# The app's workflow must be named health.yml (or set `health.workflow` in its row):
+#   on: { schedule: [{ cron: "5 * * * *" }], workflow_dispatch: {} }
+#   jobs:
+#     health:
+#       uses: navgurukul/technical-os/.github/workflows/health.yml@v1
+#       permissions: { contents: read, actions: read }
+#       with:
+#         secret-expiry: ${{ vars.SECRET_EXPIRY }}
+#       secrets: inherit   # USAGE_TOKEN, DEEPSEEK_BALANCE_KEY, SLACK_ALERTS_WEBHOOK, as the row needs
+name: Health check
+
+on:
+  workflow_call:
+    inputs:
+      secret-expiry:
+        description: The repo variable SECRET_EXPIRY, one NAME=YYYY-MM-DD a line.
+        type: string
+        default: ""
+      kit-ref:
+        type: string
+        default: v1
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: navgurukul/technical-os
+          ref: ${{ inputs.kit-ref }}
+          path: .technical-os
+          persist-credentials: false
+
+      - name: Check
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          USAGE_TOKEN: ${{ secrets.USAGE_TOKEN }}
+          DEEPSEEK_BALANCE_KEY: ${{ secrets.DEEPSEEK_BALANCE_KEY }}
+          SECRET_EXPIRY: ${{ inputs.secret-expiry }}
+        run: |
+          set +e
+          python3 -I .technical-os/tools/health.py --repo "$GITHUB_REPOSITORY" --report "$RUNNER_TEMP/report.md"
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: ./.technical-os/actions/slack-alert
+        if: steps.check.outputs.send == 'true'
+        with:
+          webhook: ${{ secrets.SLACK_ALERTS_WEBHOOK }}
+          text: ${{ steps.check.outputs.text }}
+
+      - name: Result
+        env:
+          CODE: ${{ steps.check.outputs.code }}
+        run: |
+          if [ "$CODE" != 0 ]; then
+            echo "::error::A health check failed (the summary says which). Releases wait until it passes."
+            exit 1
+          fi

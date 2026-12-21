@@ -74,10 +74,10 @@ def app_for(registry, repo):
     key, row = rows[0]
     if row.get("gate") == "own":
         raise RegistryError(f"{repo} runs its own release gate (gate = \"own\" in registry/apps.toml), not technical-os's.")
-    return resolve(key, row, registry.get("defaults", {}))
+    return resolve(key, row, registry.get("defaults", {}), registry.get("calendar"))
 
 
-def resolve(key, row, defaults):
+def resolve(key, row, defaults, calendar=None):
     platform = row.get("platform")
     if platform not in PLATFORMS:
         raise RegistryError(f"apps.{key}: platform must be one of {sorted(PLATFORMS)}, not {platform!r}.")
@@ -86,8 +86,12 @@ def resolve(key, row, defaults):
         raise RegistryError(f"apps.{key}: mode must be one of {sorted(MODES)}, not {mode!r}.")
     limits = dict(defaults.get(platform, {}))
     limits.update(row.get("limits", {}))
+    # Blackout days: the org's (registry [calendar]) and the app's own.
+    limits["blackout_dates"] = sorted(set((calendar or {}).get("blackout_dates", []))
+                                      | set(limits.get("blackout_dates", [])))
     app = dict(row, key=key, mode=mode, limits=limits)
     check_limits(key, platform, limits)
+    check_features(key, platform, app)
     if platform == "play" and not row.get("package"):
         raise RegistryError(f"apps.{key}: a Play app needs its package name.")
     if not row.get("owners"):
@@ -98,10 +102,14 @@ def resolve(key, row, defaults):
     return app
 
 
+COMMON = {"tester_hours", "tester_min_learners", "tester_min_sessions", "watch_days", "window", "silence_hours",
+          "stuck_min_learners", "stuck_ratio", "stuck_prior", "chance", "health_fresh_hours"}
+PLAY = {"stages", "stage_rules", "min_users", "crash_rate_max", "anr_rate_max", "new_crash_min_users",
+        "crash_min_users", "crash_ratio", "crash_prior"}
+
+
 def check_limits(key, platform, limits):
-    need = {"tester_hours", "watch_days", "window"}
-    if platform == "play":
-        need |= {"stages", "stage_hours", "min_users", "crash_rate_max", "anr_rate_max"}
+    need = COMMON | (PLAY if platform == "play" else set())
     missing = sorted(need - set(limits))
     if missing:
         raise RegistryError(f"apps.{key}: limits missing {missing} (set them in [defaults.{platform}]).")
@@ -111,14 +119,61 @@ def check_limits(key, platform, limits):
         raise RegistryError(f"apps.{key}: window.days must be some of {DAYS}.")
     if not 0 <= window.get("from_hour_ist", -1) < window.get("to_hour_ist", -1) <= 24:
         raise RegistryError(f"apps.{key}: window hours must satisfy 0 <= from_hour_ist < to_hour_ist <= 24.")
+    if [d for d in limits.get("train_days") or [] if d not in DAYS]:
+        raise RegistryError(f"apps.{key}: train_days must be some of {DAYS}.")
+    for d in limits.get("blackout_dates", []):
+        try:
+            dt.date.fromisoformat(d)
+        except (TypeError, ValueError):
+            raise RegistryError(f"apps.{key}: blackout date {d!r} must be YYYY-MM-DD.")
     if platform == "play":
         stages = limits["stages"]
         if not stages or stages[-1] != 1.0 or any(not 0 < s <= 1 for s in stages) \
                 or any(a >= b for a, b in zip(stages, stages[1:])):
             raise RegistryError(f"apps.{key}: stages must rise from above 0 to exactly 1.0, such as [0.2, 0.5, 1.0].")
-        if len(limits["stage_hours"]) != len(stages) - 1:
-            raise RegistryError(f"apps.{key}: stage_hours needs one entry for each stage before 1.0 "
-                                f"({len(stages) - 1}), the hours a build stays there before it widens.")
+        ats = sorted(r.get("at") for r in limits["stage_rules"])
+        if ats != stages[:-1]:
+            raise RegistryError(f"apps.{key}: stage_rules needs one rule for each stage before 1.0, at {stages[:-1]}.")
+        for r in limits["stage_rules"]:
+            for k in ("min_hours", "cap_hours"):
+                if not isinstance(r.get(k), (int, float)) or r[k] < 0:
+                    raise RegistryError(f"apps.{key}: each stage rule needs {k} (hours).")
+            if r["cap_hours"] < r["min_hours"]:
+                raise RegistryError(f"apps.{key}: a stage's cap_hours can't be under its min_hours.")
+
+
+def check_features(key, platform, app):
+    """The parts an app switches on in its row: each is checked here so a typo fails the registry check, not
+    a release."""
+    usage = app.get("usage")
+    if usage is not None and not str(usage.get("url", "")).startswith("https://"):
+        raise RegistryError(f"apps.{key}: usage.url must be an https address (tools/usage.py has the contract).")
+    crash = app.get("crashlytics")
+    if crash is not None:
+        if platform != "play" or not crash.get("project") or not crash.get("app"):
+            raise RegistryError(f"apps.{key}: crashlytics needs project (number) and app (Firebase app id), Play only.")
+    health = app.get("health")
+    if health is not None:
+        for u in health.get("urls", []):
+            u = u.get("url", "") if isinstance(u, dict) else u
+            if not str(u).startswith("https://"):
+                raise RegistryError(f"apps.{key}: health.urls must be https addresses.")
+        if health.get("activity") and usage is None:
+            raise RegistryError(f"apps.{key}: health.activity needs usage (learner data).")
+    checks = app.get("checks")
+    if checks is not None and not checks.get("run"):
+        raise RegistryError(f"apps.{key}: checks.run lists the commands a pull request must pass.")
+    bundle = app.get("bundle")
+    if bundle is not None and platform != "play":
+        raise RegistryError(f"apps.{key}: bundle checks are for Android bundles (Play apps).")
+    mb = app.get("min_build")
+    if mb is not None:
+        if usage is None:
+            raise RegistryError(f"apps.{key}: min_build needs usage (learner data) to know who has a build.")
+        if mb.get("apply", "report") not in ("report", "supabase-secret"):
+            raise RegistryError(f"apps.{key}: min_build.apply is \"report\" or \"supabase-secret\".")
+        if mb.get("apply") == "supabase-secret" and not (mb.get("project_ref") and mb.get("secret")):
+            raise RegistryError(f"apps.{key}: min_build with supabase-secret needs project_ref and secret.")
 
 
 # ----------------------------------------------------------------------------------------- GitHub API
