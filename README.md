@@ -15,6 +15,20 @@ This repo is public because a public app repo (Ella Desktop) can only call reusa
 public repo. It holds workflows, rules and the registry, never secrets or app data; anything private
 (usage data, agent reports) goes in a private repo of its own.
 
+## Where things live
+
+NavGurukul's learning apps are spread over a few repos. Each has one job:
+
+| Repo | Visibility | What it holds | Go here to… |
+|---|---|---|---|
+| [`navgurukul/app-org`](https://github.com/navgurukul/app-org) | private | How the apps are run: the charter (`ORG.md`), role reports, cross-app tasks, and the plan and queue for the new education apps (`edu-apps/`, issues labelled `edu-apps`) | find out what to work on next |
+| [`navgurukul/technical-os`](https://github.com/navgurukul/technical-os) | public | The shared release pipeline every app calls: PR checks, secret scans, upload to Play, the release gate, health checks, the app registry | change how apps are checked and released |
+| [`navgurukul/edu-app-starter`](https://github.com/navgurukul/edu-app-starter) | private | Template code a new Android app is copied from: the Ella look, CSV content, share cards, children's-app checks | start a new app |
+| [`navgurukul/claude-plugins`](https://github.com/navgurukul/claude-plugins) | private | The skills every teammate's Claude follows: planning, the app playbook, releases, Technical OS, videos | change how Claude works for everyone |
+| One repo per app (`grammar-power-android`, `kahaniyan`, `tables`, …) | mostly private | The app's code, content, store text and its own `AGENTS.md` | work on one app |
+
+Private repos open only for NavGurukul members.
+
 ## Releases
 
 Every app gets the foundation Ella's Play app runs on (`navgurukul/ella_mobile`): built in CI, checked and
