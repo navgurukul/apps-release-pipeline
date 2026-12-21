@@ -1,0 +1,68 @@
+# NavGurukul's app registry: one row per app that ships through the Technical OS, plus apps with a gate of
+# their own, listed so the org sees every app in one place.
+#
+# Owners add and change their own row by pull request; the kit's CI checks every row
+# (python -I tools/registry.py check). The release gate reads an app's row by its repository.
+#
+# A row:
+#   name      what people call the app
+#   repo      owner/name on GitHub; one repository, one app
+#   owners    GitHub logins of the people who answer for its releases
+#   platform  "play" (Google Play) or "desktop-tauri" (a Tauri app updated from GitHub releases)
+#   package   Play only: the package name
+#   proxy     where the app's AI and other paid API calls go, or "none". Keys never ship in an app.
+#   mode      "dry-run": the gate says what it would do and changes nothing (for Play it also asks Play
+#             whether the step would go through). "auto": it takes the step. Start in dry-run; switch once
+#             a few runs read right.
+#   gate      "own" for an app that runs its own gate (left out of the kit's checks)
+#   [apps.<key>.limits]  any limit from [defaults.<platform>] the app needs different
+
+[defaults.play]
+tester_hours = 24                 # hours on internal testing before a build can go to production
+stages = [0.2, 0.5, 1.0]          # share of production at each step
+stage_hours = [24, 24]            # hours at each stage before 1.0 before it widens
+watch_days = 7                    # a build that reached everyone is still halted on a blocker this long
+min_users = 100                   # Play user-days of data before crash and ANR rates count
+crash_rate_max = 0.0109           # Play's user-perceived crash rate "bad behaviour" line
+anr_rate_max = 0.0047             # Play's user-perceived ANR rate "bad behaviour" line
+window = { days = ["Mon", "Tue", "Wed", "Thu", "Fri"], from_hour_ist = 10, to_hour_ist = 17 }
+
+[defaults.desktop-tauri]
+tester_hours = 48                 # hours as a prerelease before every installed copy gets it
+watch_days = 7
+window = { days = ["Mon", "Tue", "Wed", "Thu", "Fri"], from_hour_ist = 10, to_hour_ist = 17 }
+
+[apps.tidbit]
+name = "Tidbit"
+repo = "navgurukul/tidbit-mobile"
+owners = ["amansharmma"]
+platform = "play"
+package = "com.navgurukul.tidbit"
+proxy = "Tidbit's API routes on EAS Hosting (src/app/api, tidbit-app.expo.app) hold the Sarvam and Supabase secret keys"
+mode = "dry-run"
+
+[apps.ella-desktop]
+name = "Ella Desktop"
+repo = "navgurukul/ella_tauri"
+owners = ["aniket2260", "Souvikdeb2612"]
+platform = "desktop-tauri"
+proxy = "Supabase function ella-desktop (project xoeydvvslyvslvpaajmi) holds the DeepSeek key"
+mode = "dry-run"
+
+[apps.crumbs]
+name = "Crumbs"
+repo = "navgurukul/crumbs"
+owners = ["Souvikdeb2612"]
+platform = "play"
+package = "org.navgurukul.crumbs"
+proxy = "none"
+mode = "dry-run"
+
+[apps.ella]
+name = "Ella"
+repo = "navgurukul/ella_mobile"
+owners = ["Souvikdeb2612"]
+platform = "play"
+package = "org.navgurukul.ellatutor"
+proxy = "Supabase function ella"
+gate = "own"                      # play-internal.yml and play-production.yml in the repo

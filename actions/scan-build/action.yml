@@ -1,0 +1,38 @@
+# Scans built release files for secrets before they are published: an Android bundle or APK, a desktop
+# installer, a web build folder. Archives are opened and binaries read as strings (tools/scan_build.py),
+# then gitleaks reads all of it. A finding fails the step, so the job stops and nothing is published.
+# Key values are redacted in the log. Needs this repo at .technical-os and actions/setup run first.
+name: Scan a build for secrets
+description: Fails when a built release file holds a key or other secret.
+
+inputs:
+  paths:
+    description: Files or folders to scan, one per line.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        PATHS: ${{ inputs.paths }}
+      run: |
+        mapfile -t paths < <(printf '%s\n' "$PATHS" | sed '/^[[:space:]]*$/d')
+        if [ "${#paths[@]}" -eq 0 ]; then
+          echo "::error::No files were given to scan, so nothing is published."
+          exit 1
+        fi
+        out="$RUNNER_TEMP/scan-build"
+        rm -rf "$out"
+        python -I .technical-os/tools/scan_build.py "$out" "${paths[@]}"
+        if ! gitleaks dir "$out" --config "$RUNNER_TEMP/gitleaks.toml" --redact --no-banner --verbose \
+               --max-target-megabytes 100 --exit-code 1; then
+          echo "::error::A secret is in the built release (above, redacted). Nothing was published. Take the key out of the app (AI and other paid calls go through the app's server proxy), revoke it, and build again."
+          {
+            echo "### Secret found in the build"
+            echo "Nothing was published. The finding is in the log above, with its value redacted. Revoke the key, move the call behind the app's proxy, and build again."
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+        fi
+        rm -rf "$out"
+        echo "No secrets in the built release." >> "$GITHUB_STEP_SUMMARY"

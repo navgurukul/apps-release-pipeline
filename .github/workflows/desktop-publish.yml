@@ -1,0 +1,126 @@
+# Scans every file of a Tauri app's draft release for secrets, then publishes it as a prerelease. A
+# finding stops it here and the release stays a draft that no installed copy sees. The gate
+# (desktop-gate.yml) later makes the prerelease the latest release, which every installed copy updates to.
+#
+# With `tester-feed`, the release's latest.json is also copied to a rolling prerelease of that tag, so a
+# tester build whose updater points at releases/download/<tester-feed>/latest.json gets each prerelease
+# at once, while everyone else waits for the gate.
+#
+#   publish:
+#     needs: [draft, windows, macos]
+#     uses: navgurukul/technical-os/.github/workflows/desktop-publish.yml@v1
+#     permissions: { contents: write }
+#     with:
+#       release-id: ${{ needs.draft.outputs.release_id }}
+#       tester-feed: testers
+name: Desktop publish
+
+on:
+  workflow_call:
+    inputs:
+      release-id:
+        type: string
+        required: true
+      tester-feed:
+        description: Tag of a rolling prerelease that carries the newest prerelease's latest.json, or empty.
+        type: string
+        default: ""
+      kit-ref:
+        type: string
+        default: v1
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          lfs: false
+          sparse-checkout: |
+            .gitleaks-extra.toml
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: navgurukul/technical-os
+          ref: ${{ inputs.kit-ref }}
+          path: .technical-os
+          persist-credentials: false
+
+      - uses: ./.technical-os/actions/setup
+
+      # p7zip opens Windows installers and macOS disk images; GitHub's Ubuntu image usually has it.
+      - name: 7-Zip
+        run: command -v 7z > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q p7zip-full; }
+
+      - name: Download the release's files
+        id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ inputs.release-id }}
+        run: |
+          dir="$RUNNER_TEMP/release"
+          mkdir -p "$dir"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$ID" > "$RUNNER_TEMP/release.json"
+          jq -r '.assets[] | "\(.id)\t\(.name)"' "$RUNNER_TEMP/release.json" | while IFS=$'\t' read -r asset name; do
+            case "$name" in */*|..*) echo "::error::Odd file name $name"; exit 1 ;; esac
+            gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > "$dir/$name"
+            echo "$name: $(du -h "$dir/$name" | cut -f1)"
+          done
+          count="$(find "$dir" -type f | wc -l)"
+          if [ "$count" -eq 0 ]; then
+            echo "::error::The release has no files, so there is nothing to publish."
+            exit 1
+          fi
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          echo "draft=$(jq -r .draft "$RUNNER_TEMP/release.json")" >> "$GITHUB_OUTPUT"
+          echo "tag=$(jq -r .tag_name "$RUNNER_TEMP/release.json")" >> "$GITHUB_OUTPUT"
+
+      - uses: ./.technical-os/actions/scan-build
+        with:
+          paths: ${{ steps.files.outputs.dir }}
+
+      - name: Publish as a prerelease
+        if: steps.files.outputs.draft == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ inputs.release-id }}
+          TAG: ${{ steps.files.outputs.tag }}
+        run: |
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$ID" \
+            -F draft=false -F prerelease=true -f make_latest=false > /dev/null
+          echo "Published **$TAG** as a prerelease. The release gate makes it the latest release once it has had its tester hours with no blocker." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Already published
+        if: steps.files.outputs.draft != 'true'
+        run: echo "${{ steps.files.outputs.tag }} was already published; its files were scanned and nothing about it changed." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Testers' feed
+        if: inputs.tester-feed != '' && steps.files.outputs.draft == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FEED: ${{ inputs.tester-feed }}
+          DIR: ${{ steps.files.outputs.dir }}
+        run: |
+          if [ ! -f "$DIR/latest.json" ]; then
+            echo "::warning::The release has no latest.json, so the testers' feed wasn't updated."
+            exit 0
+          fi
+          feed="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq "[.[] | select(.tag_name == env.FEED)][0].id // empty")"
+          if [ -z "$feed" ]; then
+            feed="$(jq -n --arg tag "$FEED" --arg sha "$GITHUB_SHA" \
+                      '{tag_name: $tag, target_commitish: $sha, name: "Testers",
+                        body: "The newest prerelease, for testers. Not a release of its own.",
+                        prerelease: true, make_latest: "false"}' \
+                    | gh api --method POST "repos/$GITHUB_REPOSITORY/releases" --input - --jq .id)"
+          fi
+          old="$(gh api "repos/$GITHUB_REPOSITORY/releases/$feed/assets" --jq '.[] | select(.name == "latest.json") | .id')"
+          [ -n "$old" ] && gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$old"
+          gh api --method POST -H "Content-Type: application/json" \
+            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$feed/assets?name=latest.json" \
+            --input "$DIR/latest.json" > /dev/null
+          echo "Testers' feed ($FEED) now offers this release." >> "$GITHUB_STEP_SUMMARY"

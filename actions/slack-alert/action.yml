@@ -1,0 +1,38 @@
+# Posts one message to the app's alerts channel in Slack through an incoming webhook. From Ella's.
+# The webhook decides the channel. An alert nobody got must not look like a quiet day: with no webhook
+# (the app's SLACK_ALERTS_WEBHOOK secret), or when Slack doesn't take the message after a few tries, this
+# step fails, the run shows red, and GitHub's own email about the failed run is the backstop. That is why
+# every workflow tells Slack in its last job, after its changes are done: a failure here undoes nothing.
+name: Tell Slack
+description: Posts a message to the app's alerts channel, with a link to this run.
+
+inputs:
+  webhook:
+    description: The incoming webhook's URL (secrets.SLACK_ALERTS_WEBHOOK). Never printed.
+    required: false
+    default: ""
+  text:
+    description: The message, in Slack's mrkdwn. A link to this run is added under it.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        WEBHOOK: ${{ inputs.webhook }}
+        TEXT: ${{ inputs.text }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        WORKFLOW: ${{ github.workflow }}
+      run: |
+        if [ -z "$WEBHOOK" ]; then
+          echo "::error::SLACK_ALERTS_WEBHOOK is not set, so Slack wasn't told (Technical OS README: Alerts). The message: $TEXT"
+          exit 1
+        fi
+        payload="$(jq -n --arg text "$TEXT" --arg url "$RUN_URL" --arg wf "$WORKFLOW" \
+          '{text: ($text + "\n<" + $url + "|" + $wf + ": open the run>")}')"
+        if ! curl --silent --show-error --fail --max-time 20 --retry 3 --retry-delay 5 --retry-all-errors \
+               -H 'Content-Type: application/json' --data "$payload" "$WEBHOOK" > /dev/null; then
+          echo "::error::Slack didn't take the message after four tries, so nobody was told. The message: $TEXT"
+          exit 1
+        fi

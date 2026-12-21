@@ -1,0 +1,49 @@
+# Installs what technical-os's tools need: Python 3.12, the pinned gitleaks, and with `play: true` the Play API
+# client (pinned with hashes). The kit itself must be checked out at .technical-os (the reusable workflows do).
+name: Technical OS setup
+description: Python, gitleaks and (optionally) the Play API client for the Technical OS.
+
+inputs:
+  play:
+    description: Also install the Play API client.
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      with:
+        python-version: "3.12"
+
+    - name: Install gitleaks
+      shell: bash
+      env:
+        GITLEAKS_VERSION: "8.30.1"
+        GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+      run: |
+        dir="$RUNNER_TEMP/gitleaks"
+        mkdir -p "$dir"
+        curl --proto '=https' -sSfL --retry 3 -o "$dir/gitleaks.tgz" \
+          "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+        echo "${GITLEAKS_SHA256}  $dir/gitleaks.tgz" | sha256sum -c -
+        tar xzf "$dir/gitleaks.tgz" -C "$dir" gitleaks
+        echo "$dir" >> "$GITHUB_PATH"
+
+    # The org's rules plus the app's own (.gitleaks-extra.toml), in one file for every scan.
+    - name: Secret scan rules
+      shell: bash
+      run: |
+        cp .technical-os/gitleaks.toml "$RUNNER_TEMP/gitleaks.toml"
+        if [ -f .gitleaks-extra.toml ]; then
+          if grep -Eq '^\s*\[(extend|allowlist)\]' .gitleaks-extra.toml; then
+            echo "::error::.gitleaks-extra.toml may hold only [[rules]] and [[allowlists]] (README: Secret scanning)."
+            exit 1
+          fi
+          { echo; echo "# From this repo's .gitleaks-extra.toml"; cat .gitleaks-extra.toml; } >> "$RUNNER_TEMP/gitleaks.toml"
+        fi
+
+    - name: Install the Play API client
+      if: inputs.play == 'true'
+      shell: bash
+      run: pip install --require-hashes -r .technical-os/.github/requirements/play-api.txt

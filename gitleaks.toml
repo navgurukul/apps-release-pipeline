@@ -1,0 +1,29 @@
+# NavGurukul's secret scan: the rules every app repo and every built release is scanned with
+# (actions/gitleaks, actions/scan-build). Started from speech-to-speech's after the December 2026 key leak.
+# An app adds its own rules or allowlists in .gitleaks-extra.toml at its repo root ([[rules]] and
+# [[allowlists]] only); the kit appends that file to this one. README: Secret scanning.
+title = "NavGurukul secret scan"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "deepseek-api-key"
+description = "DeepSeek API key"
+regex = '''\bsk-[a-f0-9]{32}\b'''
+keywords = ["sk-"]
+
+[[rules]]
+id = "supabase-secret-key"
+description = "Supabase secret key (the publishable sb_publishable_ key is meant for apps; this one never is)"
+regex = '''\bsb_secret_[A-Za-z0-9_-]{20,}\b'''
+keywords = ["sb_secret_"]
+
+[[allowlists]]
+description = "Third-party and generated files"
+paths = ['''(^|/)node_modules/''', '''package-lock\.json$''', '''(^|/)Cargo\.lock$''', '''(^|/)deno\.lock$''']
+
+[[allowlists]]
+description = "React DOM internals in built bundles (randomKey,internalPropsKey=...)"
+targetRules = ["generic-api-key"]
+regexes = ['''^internal[A-Za-z]+Key=$''']

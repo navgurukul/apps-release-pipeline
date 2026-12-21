@@ -1,0 +1,144 @@
+# Sends a built Android bundle to a Play testing track: scans it for secrets first (a finding stops it
+# here), uploads it with the Play Developer API, and records the upload in the app's release-gate log,
+# from which the gate counts the build's hours on internal testing.
+#
+# The app's own workflow builds the signed bundle and keeps it as an artifact, then calls this:
+#
+#   upload:
+#     needs: build
+#     uses: navgurukul/technical-os/.github/workflows/play-upload.yml@v1
+#     permissions: { contents: read, deployments: write }
+#     with:
+#       artifact: bundle          # the artifact with one .aab in it
+#       notes: ${{ needs.changes.outputs.notes }}
+#     secrets: inherit            # PLAY_SERVICE_ACCOUNT, a secret of the app's `play` environment
+#
+# The package name comes from the app's row in registry/apps.toml.
+name: Upload to Play
+
+on:
+  workflow_call:
+    inputs:
+      artifact:
+        description: Name of the artifact that holds the signed .aab.
+        type: string
+        required: true
+      track:
+        description: The Play track, usually internal.
+        type: string
+        default: internal
+      notes:
+        description: Testers' release notes (at most 500 characters).
+        type: string
+        default: ""
+      release-name:
+        description: 'The release''s name in Play Console, where {code} becomes the version code; empty for "{code} <commit>".'
+        type: string
+        default: ""
+      kit-ref:
+        type: string
+        default: v1
+    outputs:
+      version_code:
+        description: The uploaded build's version code.
+        value: ${{ jobs.upload.outputs.version_code }}
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The Play key is a secret of this environment; restrict it to the default branch (README: Play access).
+    environment: play
+    outputs:
+      version_code: ${{ steps.upload.outputs.version_code }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          lfs: false
+          sparse-checkout: |
+            .gitleaks-extra.toml
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: navgurukul/technical-os
+          ref: ${{ inputs.kit-ref }}
+          path: .technical-os
+          persist-credentials: false
+
+      - uses: ./.technical-os/actions/setup
+        with:
+          play: "true"
+
+      - name: Check the key is set
+        env:
+          PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$PLAY_SERVICE_ACCOUNT" ]; then
+            echo "::error::PLAY_SERVICE_ACCOUNT is not set in this repo's play environment, so nothing was uploaded (Technical OS README: Play access)."
+            exit 1
+          fi
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ inputs.artifact }}
+          path: ${{ runner.temp }}/bundle
+
+      - name: Find the bundle
+        id: bundle
+        run: |
+          mapfile -t found < <(find "$RUNNER_TEMP/bundle" -name '*.aab' -type f)
+          if [ "${#found[@]}" -ne 1 ]; then
+            echo "::error::The artifact ${{ inputs.artifact }} must hold exactly one .aab; it holds ${#found[@]}."
+            exit 1
+          fi
+          echo "path=${found[0]}" >> "$GITHUB_OUTPUT"
+          echo "package=$(python -I .technical-os/tools/registry.py get --repo "$GITHUB_REPOSITORY" --field package)" >> "$GITHUB_OUTPUT"
+
+      - uses: ./.technical-os/actions/scan-build
+        with:
+          paths: ${{ steps.bundle.outputs.path }}
+
+      - name: Upload to ${{ inputs.track }}
+        id: upload
+        env:
+          PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT }}
+          NOTES: ${{ inputs.notes }}
+          NAME: ${{ inputs.release-name }}
+          SHA: ${{ github.sha }}
+          PACKAGE: ${{ steps.bundle.outputs.package }}
+        run: |
+          printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.txt"
+          [ -n "$NAME" ] || NAME="{code} ${SHA::8}"
+          python -I .technical-os/tools/play.py upload "${{ steps.bundle.outputs.path }}" --package "$PACKAGE" \
+            --track "${{ inputs.track }}" --notes-file "$RUNNER_TEMP/notes.txt" --name "$NAME"
+
+      # The gate counts tester hours from here, and the next build compares its changes with this commit.
+      - name: Record the upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CODE: ${{ steps.upload.outputs.version_code }}
+          TRACK: ${{ inputs.track }}
+          REF: ${{ github.event.repository.default_branch }}
+        run: |
+          python -I - <<'PY'
+          import os, sys
+          sys.path.insert(0, ".technical-os/tools")
+          from kit import GitHub, Log
+          log = Log(GitHub(os.environ["GITHUB_REPOSITORY"]), ref=os.environ["REF"] or "main")
+          code = int(os.environ["CODE"])
+          log.add("upload", code=code, track=os.environ["TRACK"], sha=os.environ["GITHUB_SHA"])
+          if os.environ["TRACK"] == "internal":
+              log.add("internal", code=code)
+          PY
+          {
+            echo "Uploaded version code **$CODE** to Play's **$TRACK** track, from commit \`${GITHUB_SHA::8}\`."
+            echo
+            echo "Release notes:"
+            echo
+            cat "$RUNNER_TEMP/notes.txt"
+          } >> "$GITHUB_STEP_SUMMARY"

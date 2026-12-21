@@ -1,0 +1,69 @@
+# Opens the draft GitHub release that a Tauri app's build jobs upload into, so nothing a build makes is
+# seen by an installed copy until desktop-publish.yml has scanned it. A draft is never "latest", so the
+# updater's releases/latest/download/latest.json keeps pointing at the release before.
+#
+#   draft:
+#     uses: navgurukul/technical-os/.github/workflows/desktop-draft.yml@v1
+#     permissions: { contents: write }
+#     with:
+#       tag: ${{ github.event.inputs.tag || github.ref_name }}
+#       name: Ella ${{ ... }}
+#       body: ${{ needs.notes.outputs.body }}
+#
+# Then each build job passes `releaseId: ${{ needs.draft.outputs.release_id }}` to tauri-action.
+# A tag that already has a release (a build added to it later) reuses that release as it is.
+name: Desktop draft release
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+      name:
+        type: string
+        default: ""
+      body:
+        type: string
+        default: ""
+    outputs:
+      release_id:
+        value: ${{ jobs.draft.outputs.release_id }}
+      published:
+        description: Whether the tag's release was already published (then nothing about it changes).
+        value: ${{ jobs.draft.outputs.published }}
+
+permissions:
+  contents: write
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      release_id: ${{ steps.draft.outputs.release_id }}
+      published: ${{ steps.draft.outputs.published }}
+    steps:
+      - id: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          NAME: ${{ inputs.name }}
+          BODY: ${{ inputs.body }}
+        run: |
+          # Drafts have no tag yet, so look through the list rather than asking for the tag.
+          found="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+                     --jq "[.[] | select(.tag_name == env.TAG)][0] | select(. != null) | \"\(.id) \(.draft)\"")"
+          if [ -n "$found" ]; then
+            read -r id draft <<<"$found"
+            echo "The release for $TAG exists already ($([ "$draft" = true ] && echo draft || echo published)): reusing it."
+            published=$([ "$draft" = true ] && echo false || echo true)
+          else
+            id="$(jq -n --arg tag "$TAG" --arg sha "$GITHUB_SHA" --arg name "${NAME:-$TAG}" --arg body "$BODY" \
+                    '{tag_name: $tag, target_commitish: $sha, name: $name, body: $body, draft: true, prerelease: true}' \
+                  | gh api --method POST "repos/$GITHUB_REPOSITORY/releases" --input - --jq .id)"
+            echo "Opened draft release $id for $TAG."
+            published=false
+          fi
+          echo "release_id=$id" >> "$GITHUB_OUTPUT"
+          echo "published=$published" >> "$GITHUB_OUTPUT"

@@ -1,0 +1,48 @@
+# Whether the app changed since the kit last uploaded a build of it, and testers' notes for a new one
+# (tools/changes.py). For a nightly build: a night with nothing new ends here, in seconds.
+#
+#   - uses: actions/checkout@v4
+#     with: { fetch-depth: 0, filter: "blob:none" }
+#   - id: changes
+#     uses: navgurukul/technical-os/actions/changes@v1
+#     with:
+#       paths: src assets app.json package.json package-lock.json
+#
+# The job needs `deployments: read`.
+name: Changed since the last release
+description: Tells whether the app changed since its last upload, and writes testers' notes.
+
+inputs:
+  paths:
+    description: The git pathspecs that go into the app, space separated (quote one with spaces).
+    required: true
+  notes-file:
+    description: A release notes file in the repo; when it exists its text is the notes (lines with # left out).
+    required: false
+    default: ""
+
+outputs:
+  build:
+    description: true when there is something new to build (always, when started by hand).
+    value: ${{ steps.check.outputs.build }}
+  since:
+    description: The commit of the last upload, or empty.
+    value: ${{ steps.check.outputs.since }}
+  notes:
+    description: The testers' notes.
+    value: ${{ steps.check.outputs.notes }}
+
+runs:
+  using: composite
+  steps:
+    - id: check
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PATHS: ${{ inputs.paths }}
+        NOTES_FILE: ${{ inputs.notes-file }}
+        BY_HAND: ${{ github.event_name == 'workflow_dispatch' }}
+        REF: ${{ github.event.repository.default_branch }}
+      run: |
+        python3 -I "$GITHUB_ACTION_PATH/../../tools/changes.py" --repo "$GITHUB_REPOSITORY" --paths "$PATHS" \
+          --notes-file "$NOTES_FILE" --by-hand "$BY_HAND" --ref "${REF:-main}"

@@ -1,0 +1,65 @@
+# This repo's own checks, on every pull request and push: its tests, every registry row, this repo's own
+# history, and a planted key that the build scan must catch. A change here reaches apps only when
+# the v1 tag moves (README: Changing this repo), so these run before that.
+name: Test technical-os
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: .technical-os
+          fetch-depth: 0
+
+      - uses: ./.technical-os/actions/setup
+
+      - name: Tests
+        working-directory: .technical-os
+        run: python -I -m unittest discover -s tests -v
+
+      - name: Every registry row
+        run: python -I .technical-os/tools/registry.py check
+
+      - name: The kit scans itself
+        run: gitleaks git .technical-os --config "$RUNNER_TEMP/gitleaks.toml" --redact --no-banner --exit-code 1
+
+      # A bundle with a key in a native library: the scan must fail on it.
+      - name: Plant a key in a bundle
+        run: |
+          python3 - <<'PY'
+          import io, zipfile
+          key = "sk-" + "0123456789abcdef" * 2
+          lib = b"\x7fELF" + b"\x00" * 64 + b"key=" + key.encode() + b"\x00" * 64
+          apk = io.BytesIO()
+          with zipfile.ZipFile(apk, "w") as z:
+              z.writestr("lib/arm64-v8a/libapp.so", lib)
+          with zipfile.ZipFile("planted.aab", "w") as z:
+              z.writestr("base/apk/app.apk", apk.getvalue())
+          PY
+
+      - name: Scan the planted bundle
+        id: planted
+        continue-on-error: true
+        uses: ./.technical-os/actions/scan-build
+        with:
+          paths: planted.aab
+
+      - name: The scan caught it
+        env:
+          OUTCOME: ${{ steps.planted.outcome }}
+        run: |
+          if [ "$OUTCOME" != failure ]; then
+            echo "::error::The build scan let a planted key through."
+            exit 1
+          fi
+          echo "The build scan caught the planted key."
