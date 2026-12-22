@@ -1,4 +1,4 @@
-# Installs what technical-os's tools need: Python 3.12, the pinned gitleaks, and with `play: true` the Play API
+# Installs what apps-release-pipeline's tools need: Python 3.12, the pinned gitleaks, and with `play: true` the Play API
 # client (pinned with hashes). The kit itself must be checked out at .technical-os (the reusable workflows do).
 name: Technical OS setup
 description: Python, gitleaks and (optionally) the Play API client for the Technical OS.

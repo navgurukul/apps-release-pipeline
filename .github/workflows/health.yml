@@ -8,7 +8,7 @@
 #   on: { schedule: [{ cron: "5 * * * *" }], workflow_dispatch: {} }
 #   jobs:
 #     health:
-#       uses: navgurukul/technical-os/.github/workflows/health.yml@v1
+#       uses: navgurukul/apps-release-pipeline/.github/workflows/health.yml@v1
 #       permissions: { contents: read, actions: read }
 #       with:
 #         secret-expiry: ${{ vars.SECRET_EXPIRY }}
@@ -37,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          repository: navgurukul/technical-os
+          repository: navgurukul/apps-release-pipeline
           ref: ${{ inputs.kit-ref }}
           path: .technical-os
           persist-credentials: false

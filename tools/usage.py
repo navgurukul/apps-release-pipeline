@@ -52,7 +52,7 @@ class Usage:
         for attempt in range(1, 4):
             req = urllib.request.Request(url, headers={"Authorization": f"Bearer {self.token}",
                                                        "Accept": "application/json",
-                                                       "User-Agent": "navgurukul-technical-os"})
+                                                       "User-Agent": "navgurukul-apps-release-pipeline"})
             try:
                 with urllib.request.urlopen(req, timeout=60) as r:
                     return json.loads(r.read() or b"{}")

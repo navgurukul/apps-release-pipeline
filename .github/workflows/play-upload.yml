@@ -6,7 +6,7 @@
 #
 #   upload:
 #     needs: build
-#     uses: navgurukul/technical-os/.github/workflows/play-upload.yml@v1
+#     uses: navgurukul/apps-release-pipeline/.github/workflows/play-upload.yml@v1
 #     permissions: { contents: read, deployments: write }
 #     with:
 #       artifact: bundle          # the artifact with one .aab in it
@@ -69,7 +69,7 @@ jobs:
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          repository: navgurukul/technical-os
+          repository: navgurukul/apps-release-pipeline
           ref: ${{ inputs.kit-ref }}
           path: .technical-os
           persist-credentials: false
@@ -83,7 +83,7 @@ jobs:
           PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT }}
         run: |
           if [ -z "$PLAY_SERVICE_ACCOUNT" ]; then
-            echo "::error::PLAY_SERVICE_ACCOUNT is not set in this repo's play environment, so nothing was uploaded (Technical OS README: Play access)."
+            echo "::error::PLAY_SERVICE_ACCOUNT is not set in this repo's play environment, so nothing was uploaded (apps-release-pipeline README: Play access)."
             exit 1
           fi
 

@@ -1,4 +1,4 @@
-# NavGurukul's app registry: one row per app that ships through technical-os, plus apps with a gate of their
+# NavGurukul's app registry: one row per app that ships through apps-release-pipeline, plus apps with a gate of their
 # own, listed so the org sees every app in one place.
 #
 # Every app gets Ella's release foundation (ella_mobile's play-internal.yml, play-production.yml and the

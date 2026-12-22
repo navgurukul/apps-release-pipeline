@@ -26,7 +26,7 @@ runs:
         WORKFLOW: ${{ github.workflow }}
       run: |
         if [ -z "$WEBHOOK" ]; then
-          echo "::error::SLACK_ALERTS_WEBHOOK is not set, so Slack wasn't told (Technical OS README: Alerts). The message: $TEXT"
+          echo "::error::SLACK_ALERTS_WEBHOOK is not set, so Slack wasn't told (apps-release-pipeline README: Alerts). The message: $TEXT"
           exit 1
         fi
         payload="$(jq -n --arg text "$TEXT" --arg url "$RUN_URL" --arg wf "$WORKFLOW" \

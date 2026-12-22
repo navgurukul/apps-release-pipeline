@@ -1,13 +1,14 @@
-# NavGurukul Technical OS
+# apps-release-pipeline
 
-The shared way NavGurukul builds and ships its apps: the same CI, checks and release rules for every app
-repo, run at the org level and not copied app by app. It holds only the common parts. Each app's
+The shared way NavGurukul checks and ships its apps, the release part of NavGurukul's Technical OS: the same
+CI, checks and release rules for every app repo, run at the org level and not copied app by app. Until
+22 December 2026 this repo was `navgurukul/technical-os`. It holds only the common parts. Each app's
 repository keeps its own build, its secrets, its limits and its row in the registry.
 
 | Part | Status |
 |---|---|
 | **Releases**: Ella's release foundation for every app (checks, secret scans, upload, the release gate, health check, daily summary, the app registry) | First part, in this repo |
-| Agents: review, QA on emulators, triage, release notes, growth, run headless in Actions | Later |
+| Agents: review, QA on emulators, triage, release notes, growth, run headless in Actions | Later, in a repo of their own |
 
 Claude's skill for this lives in `navgurukul/claude-plugins` (`navgurukul:technical-os`) and points here.
 
@@ -22,7 +23,7 @@ NavGurukul's learning apps are spread over a few repos. Each has one job:
 | Repo | Visibility | What it holds | Go here to… |
 |---|---|---|---|
 | [`navgurukul/apps-planning`](https://github.com/navgurukul/apps-planning) | private | How the apps are run: the charter (`ORG.md`), role reports, cross-app tasks, and the plan and queue for the new education apps (`edu-apps/`, issues labelled `edu-apps`) | find out what to work on next |
-| [`navgurukul/technical-os`](https://github.com/navgurukul/technical-os) | public | The shared release pipeline every app calls: PR checks, secret scans, upload to Play, the release gate, health checks, the app registry | change how apps are checked and released |
+| [`navgurukul/apps-release-pipeline`](https://github.com/navgurukul/apps-release-pipeline) | public | The shared release pipeline every app calls: PR checks, secret scans, upload to Play, the release gate, health checks, the app registry | change how apps are checked and released |
 | [`navgurukul/apps-android-template`](https://github.com/navgurukul/apps-android-template) | private | Template code a new Android app is copied from: the Ella look, CSV content, share cards, children's-app checks | start a new app |
 | [`navgurukul/claude-plugins`](https://github.com/navgurukul/claude-plugins) | private | The skills every teammate's Claude follows: planning, the app playbook, releases, Technical OS, videos | change how Claude works for everyone |
 | One repo per app (`grammar-power-android`, `kahaniyan`, `tables`, …) | mostly private | The app's code, content, store text and its own `AGENTS.md` | work on one app |

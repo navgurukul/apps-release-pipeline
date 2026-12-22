@@ -8,7 +8,7 @@
 #
 #   publish:
 #     needs: [draft, windows, macos]
-#     uses: navgurukul/technical-os/.github/workflows/desktop-publish.yml@v1
+#     uses: navgurukul/apps-release-pipeline/.github/workflows/desktop-publish.yml@v1
 #     permissions: { contents: write }
 #     with:
 #       release-id: ${{ needs.draft.outputs.release_id }}
@@ -46,7 +46,7 @@ jobs:
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          repository: navgurukul/technical-os
+          repository: navgurukul/apps-release-pipeline
           ref: ${{ inputs.kit-ref }}
           path: .technical-os
           persist-credentials: false

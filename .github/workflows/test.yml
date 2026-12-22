@@ -1,7 +1,7 @@
 # This repo's own checks, on every pull request and push: its tests, every registry row, this repo's own
 # history, and a planted key that the build scan must catch. A change here reaches apps only when
 # the v1 tag moves (README: Changing this repo), so these run before that.
-name: Test technical-os
+name: Test apps-release-pipeline
 
 on:
   pull_request:
