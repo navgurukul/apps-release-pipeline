@@ -3,6 +3,8 @@
 # (the app's SLACK_ALERTS_WEBHOOK secret), or when Slack doesn't take the message after a few tries, this
 # step fails, the run shows red, and GitHub's own email about the failed run is the backstop. That is why
 # every workflow tells Slack in its last job, after its changes are done: a failure here undoes nothing.
+# A report that is only news, like the daily summary, passes `optional: true`: with no webhook it warns
+# and passes, so an app that keeps no alerts channel doesn't get a red run every morning.
 name: Tell Slack
 description: Posts a message to the app's alerts channel, with a link to this run.
 
@@ -14,6 +16,10 @@ inputs:
   text:
     description: The message, in Slack's mrkdwn. A link to this run is added under it.
     required: true
+  optional:
+    description: '"true" for news, not alerts: with no webhook the step warns and passes.'
+    required: false
+    default: "false"
 
 runs:
   using: composite
@@ -24,7 +30,12 @@ runs:
         TEXT: ${{ inputs.text }}
         RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         WORKFLOW: ${{ github.workflow }}
+        OPTIONAL: ${{ inputs.optional }}
       run: |
+        if [ -z "$WEBHOOK" ] && [ "$OPTIONAL" = true ]; then
+          echo "::warning::SLACK_ALERTS_WEBHOOK is not set, so Slack wasn't told (apps-release-pipeline README: Alerts). The message: $TEXT"
+          exit 0
+        fi
         if [ -z "$WEBHOOK" ]; then
           echo "::error::SLACK_ALERTS_WEBHOOK is not set, so Slack wasn't told (apps-release-pipeline README: Alerts). The message: $TEXT"
           exit 1
