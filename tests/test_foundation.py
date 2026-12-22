@@ -130,6 +130,11 @@ class Switches(unittest.TestCase):
         self.assertIn("checks", app_for(reg, "navgurukul/tidbit-mobile"))
         self.assertTrue(app_for(reg, "navgurukul/ella_tauri")["health"]["deepseek"])
 
+    def test_a_gradle_app_checks(self):
+        reg = load_registry()
+        reg["apps"]["crumbs"] = dict(reg["apps"]["crumbs"], checks={"java": "17", "run": ["./gradlew --no-daemon testDebugUnitTest"]})
+        self.assertEqual(app_for(reg, "navgurukul/crumbs")["checks"]["java"], "17")
+
     def test_blackout_days_reach_every_app(self):
         self.assertIn("2026-12-25", app_for(load_registry(), "navgurukul/tidbit-mobile")["limits"]["blackout_dates"])
 
@@ -139,6 +144,8 @@ class Switches(unittest.TestCase):
                 ("crumbs", "navgurukul/crumbs", {"health": {"urls": ["http://plain"]}}),
                 ("crumbs", "navgurukul/crumbs", {"health": {"activity": True}}),
                 ("crumbs", "navgurukul/crumbs", {"checks": {"run": []}}),
+                ("crumbs", "navgurukul/crumbs", {"checks": {"java": "temurin-17", "run": ["./gradlew test"]}}),
+                ("crumbs", "navgurukul/crumbs", {"checks": {"node": "lts", "run": ["npm test"]}}),
                 ("crumbs", "navgurukul/crumbs", {"min_build": {"apply": "report"}}),
                 ("ella-desktop", "navgurukul/ella_tauri", {"bundle": {"page_16k": True}}),
                 ("ella-desktop", "navgurukul/ella_tauri", {"crashlytics": {"project": "1", "app": "x"}})]:

@@ -57,7 +57,7 @@ The defaults in `registry/apps.toml` are Ella's limits. Each part below runs onc
 
 | Switch | What it adds | What the app needs |
 |---|---|---|
-| `checks` | The commands a pull request must pass. `required = true` once they pass on main. | Commands that pass. |
+| `checks` | The commands a pull request must pass. `required = true` once they pass on main. `node` sets up Node (and runs `npm ci`), `java` sets up that JDK and Gradle for Android and Kotlin apps. | Commands that pass. |
 | `bundle` | 16 KB pages (Play refuses updates without them from 1 Feb 2027), download size, required files. | A Play app. |
 | `health` | Addresses that must answer, DeepSeek balance, secrets about to run out, learner activity. | `SECRET_EXPIRY`, `DEEPSEEK_BALANCE_KEY`, `usage` for activity. |
 | `usage` | Testers counted before a start, learners counted at each stage, stuck learners against the build before, a stage that ends with no learners halts. | An https address answering the three requests below, and the secret `USAGE_TOKEN`. |

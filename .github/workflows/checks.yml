@@ -2,6 +2,8 @@
 # registry/apps.toml), such as lint, type check and tests, in one job, "All checks". Make
 # "checks / All checks" a required check on the default branch once `checks.required` is true, so a pull
 # request that fails one can't merge. While it is false the commands run and report, and the job passes.
+# `checks.node` sets up Node and runs `npm ci`; `checks.java` sets up that JDK and Gradle (with its cache) for
+# Android and Kotlin apps, whose commands call ./gradlew. An app may set both.
 #
 #   on: { pull_request: {}, push: { branches: [main] } }
 #   jobs:
@@ -41,6 +43,7 @@ jobs:
         run: |
           cfg="$(python3 -I .technical-os/tools/registry.py get --repo "$GITHUB_REPOSITORY" --field checks)"
           echo "node=$(jq -r '.node // empty' <<<"$cfg")" >> "$GITHUB_OUTPUT"
+          echo "java=$(jq -r '.java // empty' <<<"$cfg")" >> "$GITHUB_OUTPUT"
           echo "required=$(jq -r '.required // false' <<<"$cfg")" >> "$GITHUB_OUTPUT"
           jq -r '.run[]' <<<"$cfg" > "$RUNNER_TEMP/commands"
           cat "$RUNNER_TEMP/commands"
@@ -54,6 +57,16 @@ jobs:
       - name: Install
         if: steps.cfg.outputs.node != ''
         run: npm ci
+
+      - uses: actions/setup-java@v4
+        if: steps.cfg.outputs.java != ''
+        with:
+          distribution: temurin
+          java-version: ${{ steps.cfg.outputs.java }}
+
+      # Caches Gradle's downloads and build cache between runs; it only reads the cache on pull requests.
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.cfg.outputs.java != ''
 
       - name: Run the checks
         env:

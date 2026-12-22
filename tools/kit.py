@@ -163,6 +163,10 @@ def check_features(key, platform, app):
     checks = app.get("checks")
     if checks is not None and not checks.get("run"):
         raise RegistryError(f"apps.{key}: checks.run lists the commands a pull request must pass.")
+    if checks is not None:
+        for tool in ("node", "java"):
+            if tool in checks and not str(checks[tool]).isdigit():
+                raise RegistryError(f"apps.{key}: checks.{tool} is a major version, such as \"22\" (node) or \"17\" (java).")
     bundle = app.get("bundle")
     if bundle is not None and platform != "play":
         raise RegistryError(f"apps.{key}: bundle checks are for Android bundles (Play apps).")
