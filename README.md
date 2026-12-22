@@ -191,7 +191,8 @@ repository (private and internal repos need GitHub Secret Protection), and an or
 ## Alerts
 
 Set `SLACK_ALERTS_WEBHOOK` (an incoming webhook to the app's channel) as a repository secret. Without it,
-the runs say so in a warning and send nothing.
+nothing reaches Slack: the release gate and the daily summary say so in a warning and pass, and a health
+check with something to report fails, so a missed alert still shows red.
 
 ## Changing this repo
 
