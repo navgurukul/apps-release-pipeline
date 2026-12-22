@@ -4,7 +4,7 @@
 #   on: { schedule: [{ cron: "35 4 * * *" }], workflow_dispatch: {} }   # 10:05 IST
 #   jobs:
 #     summary:
-#       uses: navgurukul/technical-os/.github/workflows/daily-summary.yml@v1
+#       uses: navgurukul/apps-release-pipeline/.github/workflows/daily-summary.yml@v1
 #       permissions: { contents: read, issues: read, actions: read, deployments: write }
 #       with:
 #         frozen: ${{ vars.RELEASE_FREEZE == 'true' }}
@@ -49,7 +49,7 @@ jobs:
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          repository: navgurukul/technical-os
+          repository: navgurukul/apps-release-pipeline
           ref: ${{ inputs.kit-ref }}
           path: .technical-os
           persist-credentials: false

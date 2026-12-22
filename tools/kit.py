@@ -73,7 +73,7 @@ def app_for(registry, repo):
         raise RegistryError(f"{repo} has {len(rows)} rows in registry/apps.toml: one repository, one app.")
     key, row = rows[0]
     if row.get("gate") == "own":
-        raise RegistryError(f"{repo} runs its own release gate (gate = \"own\" in registry/apps.toml), not technical-os's.")
+        raise RegistryError(f"{repo} runs its own release gate (gate = \"own\" in registry/apps.toml), not apps-release-pipeline's.")
     return resolve(key, row, registry.get("defaults", {}), registry.get("calendar"))
 
 
@@ -196,7 +196,7 @@ class GitHub:
         for attempt in range(1, 4):
             req = urllib.request.Request(url, data=data, method=method, headers={
                 "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
-                "Authorization": f"Bearer {self.token}", "User-Agent": "navgurukul-technical-os"})
+                "Authorization": f"Bearer {self.token}", "User-Agent": "navgurukul-apps-release-pipeline"})
             try:
                 with urllib.request.urlopen(req, timeout=60) as r:
                     raw = r.read()

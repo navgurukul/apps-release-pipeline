@@ -3,7 +3,7 @@
 # updater's releases/latest/download/latest.json keeps pointing at the release before.
 #
 #   draft:
-#     uses: navgurukul/technical-os/.github/workflows/desktop-draft.yml@v1
+#     uses: navgurukul/apps-release-pipeline/.github/workflows/desktop-draft.yml@v1
 #     permissions: { contents: write }
 #     with:
 #       tag: ${{ github.event.inputs.tag || github.ref_name }}

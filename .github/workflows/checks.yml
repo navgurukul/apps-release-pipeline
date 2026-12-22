@@ -8,7 +8,7 @@
 #   on: { pull_request: {}, push: { branches: [main] } }
 #   jobs:
 #     checks:
-#       uses: navgurukul/technical-os/.github/workflows/checks.yml@v1
+#       uses: navgurukul/apps-release-pipeline/.github/workflows/checks.yml@v1
 name: Checks
 
 on:
@@ -33,7 +33,7 @@ jobs:
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          repository: navgurukul/technical-os
+          repository: navgurukul/apps-release-pipeline
           ref: ${{ inputs.kit-ref }}
           path: .technical-os
           persist-credentials: false

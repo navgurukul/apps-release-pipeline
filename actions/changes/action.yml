@@ -4,7 +4,7 @@
 #   - uses: actions/checkout@v4
 #     with: { fetch-depth: 0, filter: "blob:none" }
 #   - id: changes
-#     uses: navgurukul/technical-os/actions/changes@v1
+#     uses: navgurukul/apps-release-pipeline/actions/changes@v1
 #     with:
 #       paths: src assets app.json package.json package-lock.json
 #

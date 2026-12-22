@@ -88,7 +88,7 @@ def check_url(entry):
     status = None
     for attempt in range(2):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "navgurukul-technical-os"}),
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "navgurukul-apps-release-pipeline"}),
                                         timeout=30) as r:
                 status = r.status
         except urllib.error.HTTPError as e:
