@@ -113,7 +113,7 @@ owners = ["Souvikdeb2612"]
 platform = "play"
 package = "org.navgurukul.crumbs"
 proxy = "none"
-mode = "dry-run"
+mode = "auto"
 # Tests stay out until the app.test.tsx timeouts on main are fixed.
 checks = { node = "24", run = ["npm run lint", "npm run typecheck", "npm run --silent content -- --check"], required = false }
 limits = { native_paths = ["package-lock.json", "app.json", "app.config.js"] }
