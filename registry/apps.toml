@@ -121,6 +121,23 @@ bundle = { page_16k = true }
 health = { urls = ["https://navgurukul.github.io/crumbs/content/manifest.json"], expiry = true }
 # Crumbs keeps no learner data by design (no analytics, no server), so it gates on time, Play's rates and blockers.
 
+[apps.grammar-power]
+name = "Grammar Power"
+repo = "navgurukul/grammar-power-android"
+owners = ["abhishekgupta92"]
+platform = "play"
+package = "org.navgurukul.grammarpower"
+proxy = "none"
+mode = "dry-run"
+# checks.java needs the Gradle setup in checks.yml (pull request "PR checks for Gradle apps").
+checks = { java = "17", run = ["./gradlew --no-daemon testDebugUnitTest"], required = false }
+# A change to these can bring new libraries or native code: the build stays 72 hours at its first stage.
+limits = { native_paths = ["gradle/libs.versions.toml", "build.gradle.kts", "app/build.gradle.kts", "shared/build.gradle.kts"] }
+bundle = { page_16k = true }
+health = { urls = ["https://grammar.navgurukul.org/"], expiry = true }
+# Grammar Power is offline, with no server of its own: it gates on time, Play's rates and blockers.
+# Next: usage (anonymous Firebase analytics today), then Crashlytics.
+
 [apps.ella]
 name = "Ella"
 repo = "navgurukul/ella_mobile"
