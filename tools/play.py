@@ -6,7 +6,11 @@ change the production track. Based on Ella's tool/play_release.py and tool/play_
   python -I tools/play.py upload app.aab --package org.example.app --track internal --notes-file notes.txt
       [--name "{code} (1.0.3) a1b2c3d4"]   ({code} becomes the bundle's version code)
       Uploads the bundle and makes it the track's live release. A brand-new app, which Play only takes
-      as a draft, gets a draft release instead, and the run says so.
+      as a draft, gets a draft release instead, and the run says so. The notes go out as en-US; with
+      --notes-by-language "en-IN: notes.txt" (a line per language) each file goes out in its own language
+      and --notes-file isn't used.
+  python -I tools/play.py notes "en-IN: notes.txt"
+      Checks notes per language and prints them, without asking Play.
 
 The service account key (JSON) comes from PLAY_SERVICE_ACCOUNT. Uploading to testing tracks needs
 "Release apps to testing tracks" for the app in Play Console; the gate (tools/gate.py) also needs "Release
@@ -17,6 +21,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -25,6 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit import UTC  # noqa: E402
 
 MAX_NOTES = 500  # Play's limit per language
+LANGUAGE = re.compile(r"[a-z]{2,3}(-[A-Za-z0-9]{2,8})*")  # as Play writes them: en-IN, hi-IN, es-419, fil
 TRANSIENT = {429, 500, 502, 503, 504}
 ATTEMPTS = 5
 PLAY_DAY = dt.timezone(dt.timedelta(hours=-8))  # Play's reporting days are Pacific; -8 is close enough here
@@ -106,14 +112,17 @@ class Play:
         return max(codes, default=0) + 1
 
     def upload(self, aab, track, notes, name):
+        """Makes the bundle the track's live release. notes: one text, sent as en-US, or {language: text}."""
         edit = self.call("POST", f"{self.api}/edits")["id"]
         with open(aab, "rb") as f:
             bundle = self.call("POST", f"{self.upload_api}/edits/{edit}/bundles?uploadType=media", data=f,
                                headers={"Content-Type": "application/octet-stream"}, timeout=900)
         code = str(bundle["versionCode"])
         release = {"versionCodes": [code], "status": "completed", "name": (name or "{code}").replace("{code}", code)}
-        if notes:
-            release["releaseNotes"] = [{"language": "en-US", "text": notes[:MAX_NOTES]}]
+        texts = {"en-US": notes} if isinstance(notes, str) else notes
+        release_notes = [{"language": lang, "text": text[:MAX_NOTES]} for lang, text in texts.items() if text]
+        if release_notes:
+            release["releaseNotes"] = release_notes
         self.call("PUT", f"{self.api}/edits/{edit}/tracks/{track}", json={"track": track, "releases": [release]})
         try:
             self.call("POST", f"{self.api}/edits/{edit}:commit")
@@ -216,8 +225,26 @@ def read_notes(path):
     lines = [l.rstrip() for l in Path(path).read_text(encoding="utf-8").splitlines() if not l.lstrip().startswith("#")]
     text = "\n".join(lines).strip()
     if len(text) > MAX_NOTES:
-        sys.exit(f"The release notes are {len(text)} characters; Play takes at most {MAX_NOTES}.")
+        sys.exit(f"The release notes are {len(text)} characters; Play takes at most {MAX_NOTES}. ({path})")
     return text
+
+
+def read_notes_by_language(lines):
+    """{language: notes} from a line per language, `hi-IN: store/release-notes-hi.txt`. Each file is read as
+    read_notes does. A file that isn't there is an error; one without text leaves its language out."""
+    notes = {}
+    for line in filter(None, map(str.strip, lines.splitlines())):
+        lang, _, path = (part.strip() for part in line.partition(":"))
+        if not LANGUAGE.fullmatch(lang) or not path:
+            sys.exit(f'Release notes per language are lines like "hi-IN: store/release-notes-hi.txt", not "{line}".')
+        if lang in notes:
+            sys.exit(f"Release notes per language name {lang} twice.")
+        if not Path(path).is_file():
+            sys.exit(f"The {lang} release notes, {path}, aren't there.")
+        notes[lang] = read_notes(path)
+        if not notes[lang]:
+            print(f"::warning::{path} has no text, so this release has no {lang} notes.", file=sys.stderr)
+    return notes
 
 
 def main():
@@ -230,13 +257,21 @@ def main():
     u.add_argument("--package", required=True)
     u.add_argument("--track", default="internal")
     u.add_argument("--notes-file", default="")
+    u.add_argument("--notes-by-language", default="")
     u.add_argument("--name", default="")
+    s = sub.add_parser("notes")
+    s.add_argument("by_language")
     a = p.parse_args()
+    if a.cmd == "notes":
+        print("\n\n".join(f"{lang}:\n{text}" for lang, text in read_notes_by_language(a.by_language).items() if text))
+        return
     play = Play(a.package)
     if a.cmd == "next-version-code":
         print(play.next_version_code())
         return
-    code, status = play.upload(a.aab, a.track, read_notes(a.notes_file), a.name)
+    by_language = a.notes_by_language.strip()
+    notes = read_notes_by_language(by_language) if by_language else read_notes(a.notes_file)
+    code, status = play.upload(a.aab, a.track, notes, a.name)
     if status == "draft":
         print(f"::warning::Play took version code {code} only as a draft on {a.track}: the app has never been "
               "published. Finish its first release in Play Console (README: First release).")

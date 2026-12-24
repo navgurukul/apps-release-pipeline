@@ -13,6 +13,13 @@
 #       notes: ${{ needs.changes.outputs.notes }}
 #     secrets: inherit            # PLAY_SERVICE_ACCOUNT, a secret of the app's `play` environment
 #
+# `notes` goes to Play as en-US. An app whose listing is in other languages passes this in its place, a line for
+# each language with a file of its repo:
+#
+#       notes-by-language: |
+#         en-IN: store/release-notes.txt
+#         hi-IN: store/release-notes-hi.txt
+#
 # The package name comes from the app's row in registry/apps.toml.
 name: Upload to Play
 
@@ -28,7 +35,11 @@ on:
         type: string
         default: internal
       notes:
-        description: Testers' release notes (at most 500 characters).
+        description: Testers' release notes (at most 500 characters), sent as en-US.
+        type: string
+        default: ""
+      notes-by-language:
+        description: 'Release notes per language, instead of notes: a line for each, "hi-IN: store/release-notes-hi.txt", naming a file in the app''s repo (at most 500 characters, lines with # left out).'
         type: string
         default: ""
       version-name:
@@ -63,8 +74,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           lfs: false
-          sparse-checkout: |
-            .gitleaks-extra.toml
+          # The whole repo (empty) only when the notes are files in it.
+          sparse-checkout: ${{ inputs.notes-by-language == '' && '.gitleaks-extra.toml' || '' }}
           sparse-checkout-cone-mode: false
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -86,6 +97,12 @@ jobs:
             echo "::error::PLAY_SERVICE_ACCOUNT is not set in this repo's play environment, so nothing was uploaded (apps-release-pipeline README: Play access)."
             exit 1
           fi
+
+      - name: Read the notes per language
+        if: inputs.notes-by-language != ''
+        env:
+          NOTES_BY_LANGUAGE: ${{ inputs.notes-by-language }}
+        run: python -I .technical-os/tools/play.py notes "$NOTES_BY_LANGUAGE" > "$RUNNER_TEMP/notes.txt"
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -116,14 +133,16 @@ jobs:
         env:
           PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT }}
           NOTES: ${{ inputs.notes }}
+          NOTES_BY_LANGUAGE: ${{ inputs.notes-by-language }}
           NAME: ${{ inputs.release-name }}
           SHA: ${{ github.sha }}
           PACKAGE: ${{ steps.bundle.outputs.package }}
         run: |
-          printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.txt"
+          [ -n "$NOTES_BY_LANGUAGE" ] || printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.txt"
           [ -n "$NAME" ] || NAME="{code} ${SHA::8}"
           python -I .technical-os/tools/play.py upload "${{ steps.bundle.outputs.path }}" --package "$PACKAGE" \
-            --track "${{ inputs.track }}" --notes-file "$RUNNER_TEMP/notes.txt" --name "$NAME"
+            --track "${{ inputs.track }}" --notes-file "$RUNNER_TEMP/notes.txt" \
+            --notes-by-language "$NOTES_BY_LANGUAGE" --name "$NAME"
 
       # The gate counts tester hours from here, and the next build compares its changes with this commit.
       - name: Record the upload
