@@ -154,7 +154,7 @@ owners = ["Souvikdeb2612"]
 platform = "play"
 package = "org.navgurukul.ccc"
 proxy = "none"
-mode = "dry-run"
+mode = "auto"
 checks = { java = "17", run = ["python3 -I tools/check_questions.py", "./gradlew --no-daemon :core:test testDebugUnitTest"], required = false }
 # A change to these can bring new libraries: the build stays 72 hours at its first stage.
 limits = { native_paths = ["build.gradle.kts", "app/build.gradle.kts", "core/build.gradle.kts"] }
