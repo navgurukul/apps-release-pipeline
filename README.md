@@ -144,6 +144,8 @@ A rollout, or a build that reached everyone in the last `watch_days`, is halted 
 - Play's crash or ANR rate is over the limit with at least `min_users` user-days. With Crashlytics, as on
   Ella, Play's rates judge only once everyone has the build.
 
+A build a person released in Play Console is watched too, from the first hourly run that sees it.
+
 After its watch, with `min_build`, the build everyone has becomes the minimum once enough active learners
 are on it.
 

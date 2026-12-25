@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
-from gate import decide_desktop, decide_min_build, decide_play, version_key  # noqa: E402
+from gate import decide_desktop, decide_min_build, decide_play, play_facts, version_key  # noqa: E402
 from kit import UTC, app_for, load_registry  # noqa: E402
 
 LIMITS = app_for(load_registry(), "navgurukul/crumbs")["limits"]
@@ -203,6 +203,62 @@ class Watch(unittest.TestCase):
         mb = {"ready": True, "code": 11, "why": "450 of 520 active learners are on 11 or newer"}
         d = decide_play(LIMITS, play(internal={"code": 11, "since": ago(500)}, min_build=mb))
         self.assertEqual((d["action"], d["code"]), ("min_build", 11))
+
+
+class FakeLog:
+    def __init__(self, *entries):
+        self.said, self.added = list(entries), []
+
+    def entries(self):
+        return self.said
+
+    def add(self, event, **entry):
+        self.added.append(dict(entry, event=event))
+
+
+class FakePlay:
+    """Build 4 is everyone's, and the newest on internal, as after a first release sent by hand."""
+    asked = ()
+
+    def tracks(self):
+        live = [{"status": "completed", "versionCodes": ["4"]}]
+        return {"internal": live, "production": live}
+
+    def vitals(self, code, since):
+        self.asked += ((code, since),)
+        return {"users": 0, "crash_rate": None, "anr_rate": None, "covered_until": None}
+
+
+class FakeGitHub:
+    def __init__(self, *blockers):
+        self.open = list(blockers)
+
+    def blockers(self):
+        return self.open
+
+
+class ReleasedByHand(unittest.TestCase):
+    INTERNAL = {"event": "internal", "code": 4, "at": ago(60)}
+
+    def facts(self, log, play, *blockers, t=NOW):
+        app = {"limits": dict(LIMITS, native_paths=[])}
+        return play_facts(app, FakeGitHub(*blockers), log, play, False, set(), t)
+
+    def test_its_watch_starts_when_the_gate_first_sees_it(self):
+        log, play = FakeLog(self.INTERNAL), FakePlay()
+        facts = self.facts(log, play)
+        self.assertEqual(log.added, [{"event": "stage", "code": 4, "fraction": 1.0, "by": "seen"}])
+        self.assertEqual(facts["completed_since"], NOW)
+        self.assertEqual(play.asked, ((4, NOW),))
+        self.assertTrue(any("outside the gate" in n for n in facts["notes"]))
+        self.assertEqual(decide_play(LIMITS, facts)["action"], "none")
+
+    def test_a_blocker_in_its_watch_halts_it(self):
+        log = FakeLog({"event": "stage", "code": 4, "fraction": 1.0, "by": "seen", "at": ago(20)}, self.INTERNAL)
+        facts = self.facts(log, FakePlay(), blocker(9, 2))
+        self.assertEqual(log.added, [])
+        d = decide_play(LIMITS, facts)
+        self.assertEqual((d["action"], d["code"]), ("halt", 4))
 
 
 class MinBuild(unittest.TestCase):

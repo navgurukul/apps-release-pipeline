@@ -417,7 +417,13 @@ def play_facts(app, gh, log, play, frozen, held, t, usage_client=None, crash_cli
         completed = {"code": code_of(completed_r)}
         firsts = [e for e in entries if e["event"] == "stage" and e.get("code") == completed["code"]]
         done = [e for e in firsts if float(e.get("fraction", 0)) >= 1]
-        completed_since = done[0]["at"] if done else None
+        if done:
+            completed_since = done[0]["at"]
+        else:
+            log.add("stage", code=completed["code"], fraction=1.0, by="seen")
+            completed_since = t
+            notes.append(f"Build {completed['code']} reached everyone outside the gate: its "
+                         f"{limits['watch_days']}-day watch counts from now.")
         if not rolling:
             rolling_since = firsts[-1]["at"] if firsts else completed_since
     # The production build before the one everyone has, for comparisons in its watch.
