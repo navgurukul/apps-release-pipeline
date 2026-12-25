@@ -167,6 +167,20 @@ information". Its Google Cloud project needs the Google Play Android Developer A
 Developer Reporting API turned on, and the Firebase Crashlytics API for `crashlytics`. A Play admin grants
 these; the key goes in the app repo's `play` environment as `PLAY_SERVICE_ACCOUNT`.
 
+## Release notes
+
+`play-upload.yml` sends `notes` to Play as en-US. An app whose listing has other languages passes
+`notes-by-language` in its place: a line for each language, with a text file of its own repo. Use the languages the
+listing has in Play Console.
+
+    notes-by-language: |
+      en-IN: store/release-notes.txt
+      hi-IN: store/release-notes-hi.txt
+
+Each file holds at most 500 characters, Play's limit; lines starting with `#` are left out. A missing file or a
+longer text stops the upload, and a file with no text leaves its language out. The gate takes the notes on to
+production as they are.
+
 ## Secret scanning
 
 Three layers, all with the rules in `gitleaks.toml` (gitleaks defaults plus DeepSeek and Supabase secret
