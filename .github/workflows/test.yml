@@ -27,6 +27,13 @@ jobs:
         working-directory: .technical-os
         run: python -I -m unittest discover -s tests -v
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: The install counter
+        run: node --test .technical-os/installs/tests/handler.test.ts
+
       - name: Every registry row
         run: python -I .technical-os/tools/registry.py check
 

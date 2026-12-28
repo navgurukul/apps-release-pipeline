@@ -1,0 +1,50 @@
+# The install counter
+
+How many installs each shared Google Play link brings, for every NavGurukul app, in one place. Each install is one row, so
+the number is a count and not an estimate. Play Console puts small numbers under "Other", and Google Analytics
+keeps each app apart and estimates its user counts.
+
+## A link
+
+    https://play.google.com/store/apps/details?id=<package>&referrer=utm_source%3D<who>%26utm_medium%3Dreferral%26utm_campaign%3D<what for>
+
+`utm_source` is who hands it out (`kiran`), in small letters. Every link that is already out keeps working.
+
+## How an install is counted
+
+1. The app asks the Play Store on the phone which link it was installed from (Google's Play Install Referrer library). Play
+   remembers for 90 days, so a copy installed before the app could count is counted after its update.
+2. When the phone is online, the app sends one count to the function `installs`: its package and version, the day it was
+   installed, the link's `utm_` tags, and a random number made for this count.
+3. The function checks it and keeps it. It answers 204; to anything else the app tries again later with the same number,
+   and a number that is already there isn't kept twice.
+
+`schema.sql` is the table and the view, `function/` the Supabase Edge Function, `tests/` its tests.
+
+## Reading the numbers
+
+    select * from installs.by_link order by app, installs desc;
+
+## What it can't see
+
+- A copy that is never opened, or whose phone never comes online after that.
+- Which link it was, when the tags got lost on the way: someone who hears of the app and searches for it in Play counts as
+  `(no link)`, and so can an install started from a computer.
+- That it is the same person: a copy deleted and installed again counts again, and so does a second phone.
+- That a count is genuine. The address is in the app, so someone could send made-up counts. A sudden jump under one link is
+  worth a look at `counted_at`.
+
+## Adding an app
+
+1. In the app: read the referrer once, send the count, try again until it has arrived. `InstallCounter.kt` and
+   `core/InstallCount.kt` in `navgurukul/ccc-exam-prep` are the ones to copy; Expo apps have
+   `Application.getInstallReferrerAsync()`.
+2. Its package name in `APPS` (`function/handler.ts`), and deploy the function.
+3. Its privacy policy, its own privacy page and Play's Data safety form (Device or other IDs, collected, for Analytics).
+   In an app for children, check Play's Families policy first.
+
+## Where it runs
+
+In the Supabase project "Ella Mobile", in a schema of its own (`installs`) that Supabase's API can't reach, and as a function
+of its own that Ella's deploys don't touch. It needs no key: the function uses the database address Supabase gives it. Deploy it
+without Supabase's token check (`verify_jwt` off), because a phone that has just installed an app has no token.

@@ -51,6 +51,7 @@ rules, with no AI in the go/no-go. The rules are Ella's own. What differs from a
 | `actions/changes` | Whether the app changed since its last upload, and testers' notes. |
 | `actions/scan-build` | Opens bundles, installers and web builds and scans what ships. |
 | `registry/apps.toml` | Every app: repo, owners, platform, package, proxy, mode, limits, and the parts it has switched on. |
+| `installs/` | The install counter: how many installs each shared Play link brings, for every app that reports to it. |
 
 ### What each app switches on
 
