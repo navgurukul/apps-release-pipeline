@@ -21,6 +21,8 @@ keeps each app apart and estimates its user counts.
 
 `schema.sql` is the table and the view, `function/` the Supabase Edge Function, `tests/` its tests.
 
+A GET to the same address answers 200 while the counter works.
+
 ## Reading the numbers
 
     select * from installs.by_link order by app, installs desc;

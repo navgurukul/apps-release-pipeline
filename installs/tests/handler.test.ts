@@ -10,9 +10,11 @@ const good = {
 };
 const post = (body: unknown) => new Request("https://example.org", { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body) });
 
+const ready = async () => true;
+
 test("keeps what the app sends", async () => {
   const kept: Count[] = [];
-  const answer = await handle(post(good), async (c) => void kept.push(c), NOW);
+  const answer = await handle(post(good), { save: async (c) => void kept.push(c), ready }, NOW);
   assert.equal(answer.status, 204);
   assert.deepEqual(kept, [good]);
 });
@@ -23,19 +25,26 @@ test("refuses what isn't a count from one of our apps", async () => {
     { ...good, installed_on: undefined }, { ...good, id: { a: 1 } },
   ];
   for (const body of bad) {
-    const answer = await handle(post(body), () => assert.fail("saved it"), NOW);
+    const answer = await handle(post(body), { save: () => assert.fail("saved it"), ready }, NOW);
     assert.equal(answer.status, 400, JSON.stringify(body));
   }
-  assert.equal((await handle(post("x".repeat(5000)), () => assert.fail(), NOW)).status, 413);
-  assert.equal((await handle(new Request("https://example.org"), () => assert.fail(), NOW)).status, 405);
+  assert.equal((await handle(post("x".repeat(5000)), { save: () => assert.fail(), ready }, NOW)).status, 413);
+  assert.equal((await handle(new Request("https://example.org", { method: "PUT" }), { save: () => assert.fail(), ready }, NOW)).status, 405);
 });
 
 test("says try again when the database is away", async () => {
   const quiet = console.error;
   console.error = () => {};
-  const answer = await handle(post(good), async () => { throw new Error("no connection"); }, NOW);
+  const answer = await handle(post(good), { save: async () => { throw new Error("no connection"); }, ready }, NOW);
   console.error = quiet;
   assert.equal(answer.status, 503);
+});
+
+test("says whether it works", async () => {
+  const ask = async (ready: () => Promise<boolean>) => (await handle(new Request("https://example.org"), { save: () => assert.fail(), ready }, NOW)).status;
+  assert.equal(await ask(ready), 200);
+  assert.equal(await ask(async () => false), 503);
+  assert.equal(await ask(async () => { throw new Error("no connection"); }), 503);
 });
 
 test("counts a phone whose clock is wrong under today, in India", () => {

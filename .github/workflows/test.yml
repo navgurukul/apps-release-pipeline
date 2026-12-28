@@ -34,6 +34,9 @@ jobs:
       - name: The install counter
         run: node --test .technical-os/installs/tests/handler.test.ts
 
+      - name: The install counter is up
+        run: curl --fail --silent --show-error --max-time 30 --retry 3 https://axusjxagwvbfwalcijfn.supabase.co/functions/v1/installs
+
       - name: Every registry row
         run: python -I .technical-os/tools/registry.py check
 

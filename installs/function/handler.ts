@@ -58,9 +58,20 @@ export function read(body: string, now: number): Count | null {
   };
 }
 
-/** Answers a request. `save` keeps a count unless one with its id is already there. */
-export async function handle(request: Request, save: (count: Count) => Promise<void>, now = Date.now()): Promise<Response> {
-  if (request.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST" } });
+export type Table = {
+  /** Keeps a count unless one with its id is already there. */
+  save: (count: Count) => Promise<void>;
+  /** Whether counts could be kept now. */
+  ready: () => Promise<boolean>;
+};
+
+/** Answers a request: an app's POST with its count, or a GET that asks whether the counter works. */
+export async function handle(request: Request, { save, ready }: Table, now = Date.now()): Promise<Response> {
+  if (request.method === "GET") {
+    const ok = await ready().catch(() => false);
+    return new Response(ok ? "ok" : "no table", { status: ok ? 200 : 503 });
+  }
+  if (request.method !== "POST") return new Response(null, { status: 405, headers: { allow: "GET, POST" } });
   if (Number(request.headers.get("content-length") ?? 0) > LONGEST_BODY) return new Response(null, { status: 413 });
   const body = await request.text();
   if (body.length > LONGEST_BODY) return new Response(null, { status: 413 });
