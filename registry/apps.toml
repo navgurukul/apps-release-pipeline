@@ -160,5 +160,5 @@ checks = { java = "17", run = ["python3 -I tools/check_questions.py", "./gradlew
 limits = { native_paths = ["build.gradle.kts", "app/build.gradle.kts", "core/build.gradle.kts"] }
 bundle = { page_16k = true }
 health = { expiry = true }
-# CCC Practice keeps no learner data by design (no analytics, no server, no internet permission), so it gates on
-# time, Play's rates and blockers.
+# CCC Practice keeps no learner data by design (it only counts each install once, installs/), so it gates on time,
+# Play's rates and blockers.
