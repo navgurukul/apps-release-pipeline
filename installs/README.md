@@ -6,9 +6,34 @@ keeps each app apart and estimates its user counts.
 
 ## A link
 
-    https://play.google.com/store/apps/details?id=<package>&referrer=utm_source%3D<who>%26utm_medium%3Dreferral%26utm_campaign%3D<what for>
+Every link that a person hands out has one format, for every app:
 
-`utm_source` is who hands it out (`kiran`), in small letters. Every link that is already out keeps working.
+    https://play.google.com/store/apps/details?id=<package>&referrer=utm_source%3D<who>%26utm_medium%3Dreferral%26utm_campaign%3D<app>_<purpose>
+
+    https://play.google.com/store/apps/details?id=org.navgurukul.ccc&referrer=utm_source%3Dkiran%26utm_medium%3Dreferral%26utm_campaign%3Dccc_growth
+
+| Part | What it is |
+|---|---|
+| `<who>` | Who hands it out: a person, a team or a partner, always written the same way (`kiran`) |
+| `referral` | The same in every link |
+| `<app>` | The app's key in `registry/apps.toml`, with `_` for `-` (`ccc`, `grammar_power`) |
+| `<purpose>` | What it is for, in a word or two (`growth`, `pilot`) |
+
+Small English letters, digits and `_`, at most 80 in a tag. No email address or phone number, because anyone who gets
+the link can read it.
+
+**Make one with `links.html`.** It is one page with nothing to install: open it in a browser, pick the app, type who and
+what for, copy the link.
+
+**Links that are already out** keep working, and are counted under the names they have. Don't rename them: a new name
+starts a new line in the numbers.
+
+**An app's own Share button** isn't a person: it says `utm_source=<app>` and `utm_medium=share`, so its installs have a
+line of their own.
+
+**Referral codes** fit in the same link: a code takes the place of `<who>`. The counter then has a line for each code
+as it is, and the app can read the code when it first opens and send it along at sign-up. Codes can't differ only in
+capitals, because the numbers don't tell those apart, and `utm_content` stays free for anything else.
 
 ## How an install is counted
 
@@ -19,7 +44,8 @@ keeps each app apart and estimates its user counts.
 3. The function checks it and keeps it. It answers 204; to anything else the app tries again later with the same number,
    and a number that is already there isn't kept twice.
 
-`schema.sql` is the table and the view, `function/` the Supabase Edge Function, `tests/` its tests.
+`schema.sql` is the table and the view, `function/` the Supabase Edge Function, `links.html` the link maker, `tests/` their
+tests.
 
 A GET to the same address answers 200 while the counter works.
 
@@ -42,7 +68,9 @@ A GET to the same address answers 200 while the counter works.
    `core/InstallCount.kt` in `navgurukul/ccc-exam-prep` are the ones to copy; Expo apps have
    `Application.getInstallReferrerAsync()`.
 2. Its package name in `APPS` (`function/handler.ts`), and deploy the function.
-3. Its privacy policy, its own privacy page and Play's Data safety form (Device or other IDs, collected, for Analytics).
+3. `installs = true` in its row in `registry/apps.toml` and `"counts": true` in `links.html`, once the app's main branch
+   counts. The registry check compares the row with `APPS`, and the tests compare it with `links.html`.
+4. Its privacy policy, its own privacy page and Play's Data safety form (Device or other IDs, collected, for Analytics).
    In an app for children, check Play's Families policy first.
 
 ## Where it runs
