@@ -22,8 +22,9 @@ Every link that a person hands out has one format, for every app:
 Small English letters, digits and `_`, at most 80 in a tag. No email address or phone number, because anyone who gets
 the link can read it.
 
-**Make one with `links.html`.** It is one page with nothing to install: open it in a browser, pick the app, type who and
-what for, copy the link.
+**Make one on the link maker:** <https://navgurukul.github.io/apps-release-pipeline/installs/links.html>. Pick the app, type
+who and what for, copy the link. It is `links.html` here, one page with nothing to install; GitHub Pages serves it from
+main.
 
 **Links that are already out** keep working, and are counted under the names they have. Don't rename them: a new name
 starts a new line in the numbers.
