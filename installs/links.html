@@ -1,0 +1,126 @@
+<!doctype html>
+<!-- Makes a Play link in the one format (README.md: A link). One file and nothing to install: open it in a browser.
+     Nothing typed here leaves the page. Its tests: tests/links.test.ts; that its apps are the registry's: tests/test_installs.py. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Make a Play link</title>
+<style>
+  :root { color-scheme: light dark; --ink: light-dark(#1f2430, #eceef3); --soft: light-dark(#5b6272, #a9b0c0);
+    --page: light-dark(#f6f7f9, #14161b); --card: light-dark(#fff, #1d2027); --line: light-dark(#c9ced8, #434957);
+    --act: light-dark(#1d5fd1, #7fb0ff); --on-act: light-dark(#fff, #10131a); --bad: light-dark(#b3261e, #ffb4ab); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 17px/1.5 system-ui, sans-serif; }
+  main { max-width: 34rem; margin: 0 auto; padding: 2rem 1rem; }
+  h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 .25rem; }
+  p { margin: 0 0 1.5rem; color: var(--soft); }
+  label { display: block; font-weight: 600; margin-top: 1.1rem; }
+  small { display: block; font-weight: 400; color: var(--soft); }
+  select, input { width: 100%; margin-top: .35rem; padding: .7rem .8rem; font: inherit; color: inherit;
+    background: var(--card); border: 1px solid var(--line); border-radius: .6rem; }
+  section { margin-top: 1.6rem; padding: 1rem; background: var(--card); border: 1px solid var(--line); border-radius: .8rem; }
+  #link { overflow-wrap: anywhere; font-family: ui-monospace, monospace; font-size: .9rem; color: var(--ink); }
+  #link, #says { margin: 0 0 .8rem; }
+  #says.bad { color: var(--bad); }
+  button { width: 100%; padding: .8rem; font: inherit; font-weight: 600; color: var(--on-act); background: var(--act);
+    border: 0; border-radius: .6rem; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  :focus-visible { outline: 3px solid var(--act); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Make a Play link</h1>
+  <p>One link for each person and purpose, so we can count the installs it brings.</p>
+
+  <label for="app">App</label>
+  <select id="app"></select>
+
+  <label for="who">Who shares it <small>A first name, a team or a partner, in English letters</small></label>
+  <input id="who" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="kiran">
+
+  <label for="purpose">What for <small>One or two words, such as growth, pilot or a campus</small></label>
+  <input id="purpose" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="growth">
+
+  <section>
+    <p id="link" hidden></p>
+    <p id="says" role="status"></p>
+    <button id="copy" type="button" disabled>Copy link</button>
+  </section>
+</main>
+
+<!-- The Play apps in registry/apps.toml. `tag` is the app's key there, with _ for -. `counts` is its `installs`. -->
+<script type="application/json" id="apps">
+[
+  { "tag": "ccc", "name": "CCC Practice", "package": "org.navgurukul.ccc", "counts": true },
+  { "tag": "crumbs", "name": "Crumbs", "package": "org.navgurukul.crumbs", "counts": true },
+  { "tag": "ella", "name": "Ella", "package": "org.navgurukul.ellatutor", "counts": true },
+  { "tag": "grammar_power", "name": "Grammar Power", "package": "org.navgurukul.grammarpower", "counts": false },
+  { "tag": "tidbit", "name": "Tidbit", "package": "com.navgurukul.tidbit", "counts": false }
+]
+</script>
+<script id="maker">
+  const LONGEST = 80; // what the counter keeps of a tag
+
+  /** "Asha K." as a tag: "asha_k". Empty when there is no English letter or digit in it. */
+  function tag(text) {
+    return text.normalize("NFKD").replace(/[\u0300-\u036f'’]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  }
+
+  /** The link for an app, a person and a purpose: { link, who, campaign }, or { problem } to show. */
+  function make(app, whoTyped, purposeTyped) {
+    if (!whoTyped.trim() || !purposeTyped.trim()) return { problem: "" };
+    // Anyone who gets the link can read it.
+    for (const typed of [whoTyped, purposeTyped]) {
+      if (typed.includes("@") || typed.replace(/[\s()+-]/g, "").match(/\d{10}/)) {
+        return { problem: "Leave out email addresses and phone numbers: anyone with the link can read them." };
+      }
+    }
+    const who = tag(whoTyped);
+    const purpose = tag(purposeTyped);
+    if (!who || !purpose) return { problem: "Use English letters, so that every phone sends the same name." };
+    // "ccc growth" typed for CCC Practice is "growth".
+    const what = purpose.startsWith(app.tag + "_") ? purpose.slice(app.tag.length + 1) : purpose;
+    const campaign = `${app.tag}_${what}`;
+    if (who.length > LONGEST || campaign.length > LONGEST) return { problem: "That is too long. A word or two is enough." };
+    const referrer = `utm_source=${who}&utm_medium=referral&utm_campaign=${campaign}`;
+    return { link: `https://play.google.com/store/apps/details?id=${app.package}&referrer=${encodeURIComponent(referrer)}`, who, campaign };
+  }
+</script>
+<script id="page">
+  const at = (id) => document.getElementById(id);
+  const apps = JSON.parse(at("apps").textContent);
+  for (const app of apps) at("app").add(new Option(app.name, app.tag));
+
+  function show() {
+    const app = apps.find((a) => a.tag === at("app").value);
+    const made = make(app, at("who").value, at("purpose").value);
+    at("link").textContent = made.link ?? "";
+    at("link").hidden = !made.link;
+    at("copy").disabled = !made.link;
+    at("copy").textContent = "Copy link";
+    at("says").className = made.problem ? "bad" : "";
+    if (!made.link) at("says").textContent = made.problem || "Fill in both boxes to get the link.";
+    else if (app.counts) at("says").textContent = `Counted as ${made.who}, for ${made.campaign}.`;
+    else at("says").textContent = `The link works, but ${app.name} doesn't count installs yet.`;
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(at("link").textContent);
+      at("copy").textContent = "Copied";
+    } catch {
+      // Some browsers refuse on a page opened from a file: select the link, so that it can be copied by hand.
+      getSelection().selectAllChildren(at("link"));
+      at("copy").textContent = "Press and copy the marked link";
+    }
+  }
+
+  for (const id of ["app", "who", "purpose"]) at(id).addEventListener("input", show);
+  at("copy").addEventListener("click", copy);
+  show();
+</script>
+</body>
+</html>

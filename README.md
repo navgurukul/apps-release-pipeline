@@ -51,7 +51,7 @@ rules, with no AI in the go/no-go. The rules are Ella's own. What differs from a
 | `actions/changes` | Whether the app changed since its last upload, and testers' notes. |
 | `actions/scan-build` | Opens bundles, installers and web builds and scans what ships. |
 | `registry/apps.toml` | Every app: repo, owners, platform, package, proxy, mode, limits, and the parts it has switched on. |
-| `installs/` | The install counter: how many installs each shared Play link brings, for every app that reports to it. |
+| `installs/` | Referral links: the one format for every app's Play links, a page that makes them, and the counter of the installs each one brings. |
 
 ### What each app switches on
 
@@ -84,8 +84,8 @@ A Supabase function over the app's own tables is enough. The app has to record e
 What this repo's maintainers do: nothing per app. What the app's owner does:
 
 1. **Registry row.** Open a pull request here adding the app to `registry/apps.toml`: repo, owners,
-   platform, package (Play), proxy, `mode = "dry-run"`, the parts it switches on, and any limit that
-   differs from the defaults.
+   platform, package and `installs` (Play), proxy, `mode = "dry-run"`, the parts it switches on, and any limit
+   that differs from the defaults.
 2. **Caller workflows** in the app's repo, copied from an app that has them (Tidbit and Crumbs for Play,
    Ella Desktop for Tauri): `checks.yml`, `secret-scan.yml`, a release workflow that builds the app and
    calls `play-upload.yml` (Play) or `desktop-draft.yml` and `desktop-publish.yml` around the builds
@@ -98,7 +98,10 @@ What this repo's maintainers do: nothing per app. What the app's owner does:
 4. **A `blocker` label** in the repo. People and the QA agent open issues with it to stop a release.
 5. **Required checks.** In the repo's rules for the default branch, require `secret-scan / gitleaks`, and
    `checks / All checks` once its commands pass.
-6. **Dry run first.** Watch the gate's hourly reports and the daily summary for a few days, then set
+6. **Referral links** (Play apps). Add the install counter to the app (`installs/README.md`, "Adding an app"), then set
+   `installs = true` in its row. Until then the row says `installs = false`. Every Play link that anyone hands out comes
+   from `installs/links.html`, so that all apps' links have one format.
+7. **Dry run first.** Watch the gate's hourly reports and the daily summary for a few days, then set
    `mode = "auto"` in the app's row.
 
 The `navgurukul:technical-os` skill in `navgurukul/claude-plugins` walks an owner (or Claude) through this.
@@ -217,3 +220,4 @@ change that would break callers gets `v2`.
 
     python -I -m unittest discover -s tests
     python -I tools/registry.py check
+    node --test installs/tests/*.test.ts

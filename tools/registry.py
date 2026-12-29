@@ -7,11 +7,32 @@
 """
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from kit import RegistryError, app_for, load_registry, resolve  # noqa: E402
+from kit import KIT, RegistryError, app_for, load_registry, resolve  # noqa: E402
+
+
+def check_installs(apps):
+    """Every Play app says whether it counts its installs (installs/README.md), and the counter takes the counts of
+    those that do. Returns the names of the ones that don't yet.
+
+    Only this check looks at it: a missing `installs` stops a pull request here, never an app's release."""
+    handler = (KIT / "installs" / "function" / "handler.ts").read_text(encoding="utf-8")
+    taken = set(re.findall(r'^  "([\w.]+)",', handler.split("export const APPS = [", 1)[1].split("];", 1)[0], re.M))
+    for key, row in apps.items():
+        if row.get("platform") != "play":
+            if "installs" in row:
+                raise RegistryError(f"apps.{key}: installs is for Play apps.")
+        elif not isinstance(row.get("installs"), bool):
+            raise RegistryError(f"apps.{key}: say whether the app counts its installs by link (installs = true or false; "
+                                "installs/README.md: Adding an app).")
+        elif row["installs"] and row.get("package") not in taken:
+            raise RegistryError(f"apps.{key}: installs = true, but {row.get('package')} isn't in APPS in "
+                                "installs/function/handler.ts, so the counter refuses its counts.")
+    return [row.get("name", key) for key, row in apps.items() if row.get("installs") is False]
 
 
 def main():
@@ -36,7 +57,10 @@ def main():
                 if repo in repos:
                     raise RegistryError(f"apps.{key} and apps.{repos[repo]} share {row['repo']}: one repository, one app.")
                 repos[repo] = key
+            waiting = check_installs(reg.get("apps", {}))
             print(f"{len(reg.get('apps', {}))} apps, all rows fine.")
+            if waiting:
+                print(f"Not counting installs by link yet: {', '.join(waiting)}.")
         else:
             value = app_for(reg, a.repo).get(a.field)
             if value is None:

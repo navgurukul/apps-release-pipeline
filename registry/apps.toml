@@ -24,6 +24,8 @@
 # A row: name, repo (owner/name; one repository, one app), owners (GitHub logins), platform ("play" or
 # "desktop-tauri"), package (Play), proxy (where AI and other paid calls go, or "none": keys never ship in an
 # app), mode ("dry-run" says what the gate would do; "auto" does it), gate ("own" for an app with its own).
+# A Play app's row also says installs: true once its main branch counts each install by the Play link it came from
+# (installs/README.md), false until then. The release gate doesn't read it.
 
 # Days no build starts or widens by itself, for every app (an app adds its own in limits.blackout_dates).
 [calendar]
@@ -83,6 +85,7 @@ repo = "navgurukul/tidbit-mobile"
 owners = ["amansharmma"]
 platform = "play"
 package = "com.navgurukul.tidbit"
+installs = false
 proxy = "Tidbit's API routes on EAS Hosting (src/app/api, tidbit-app.expo.app) hold the Sarvam and Supabase secret keys"
 mode = "dry-run"
 checks = { node = "22", run = ["npx expo lint", "npx tsc --noEmit"], required = false }
@@ -112,6 +115,7 @@ repo = "navgurukul/crumbs"
 owners = ["Souvikdeb2612"]
 platform = "play"
 package = "org.navgurukul.crumbs"
+installs = true
 proxy = "none"
 mode = "auto"
 # Tests stay out until the app.test.tsx timeouts on main are fixed.
@@ -127,6 +131,7 @@ repo = "navgurukul/grammar-power-android"
 owners = ["abhishekgupta92"]
 platform = "play"
 package = "org.navgurukul.grammarpower"
+installs = false
 proxy = "none"
 mode = "dry-run"
 # checks.java needs the Gradle setup in checks.yml (pull request "PR checks for Gradle apps").
@@ -144,6 +149,7 @@ repo = "navgurukul/ella_mobile"
 owners = ["Souvikdeb2612"]
 platform = "play"
 package = "org.navgurukul.ellatutor"
+installs = true
 proxy = "Supabase function ella"
 gate = "own"                      # play-internal.yml and play-production.yml in the repo
 
@@ -153,6 +159,7 @@ repo = "navgurukul/ccc-exam-prep"
 owners = ["Souvikdeb2612"]
 platform = "play"
 package = "org.navgurukul.ccc"
+installs = true
 proxy = "none"
 mode = "auto"
 checks = { java = "17", run = ["python3 -I tools/check_questions.py", "./gradlew --no-daemon :core:test testDebugUnitTest"], required = false }
