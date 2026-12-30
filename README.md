@@ -51,6 +51,7 @@ rules, with no AI in the go/no-go. The rules are Ella's own. What differs from a
 | `actions/changes` | Whether the app changed since its last upload, and testers' notes. |
 | `actions/scan-build` | Opens bundles, installers and web builds and scans what ships. |
 | `registry/apps.toml` | Every app: repo, owners, platform, package, proxy, mode, limits, and the parts it has switched on. |
+| `machines/setup-mac.sh` | Turns a Mac with Apple silicon into one of our own machines for checks. |
 | `installs/` | Referral links: the one format for every app's Play links, a page that makes them, and the counter of the installs each one brings. |
 
 ### What each app switches on
@@ -211,6 +212,29 @@ repository (private and internal repos need GitHub Secret Protection), and an or
 Set `SLACK_ALERTS_WEBHOOK` (an incoming webhook to the app's channel) as a repository secret. Without it,
 nothing reaches Slack: the release gate and the daily summary say so in a warning and pass, and a health
 check with something to report fails, so a missed alert still shows red.
+
+## Our own machines
+
+The checks and the secret scan can run on NavGurukul's own Macs, for private repositories only. Two
+variables of the organization say where, and a repository that they don't reach uses GitHub's machines:
+
+| Variable | Jobs |
+|---|---|
+| `TEST_RUNNER` | long ones: tests, lint, builds |
+| `HELPER_RUNNER` | quick ones: the secret scan, small steps |
+
+- **Add an app that uses this repo's checks:** give its repository access to both variables. Nothing in
+  the app changes.
+- **Add a workflow of an app's own:** in the job, replace `runs-on: ubuntu-latest` with
+  `runs-on: ${{ fromJSON(vars.TEST_RUNNER || '"ubuntu-latest"') }}`.
+- **Add a machine:** on a Mac with Apple silicon and macOS 15 or newer, download `machines/setup-mac.sh` at
+  a commit that you have read, and run `sudo bash setup-mac.sh join`. It asks for a runner token, which an
+  owner of the organization finds under Settings → Actions → Runner groups → `ng-shared` → New runner.
+  Nothing changes in any repository.
+- **Keep one app on GitHub's machines:** give its repository a variable of the same name with the value
+  `"ubuntu-latest"`, quotes included. A repository's own variable wins over the organization's.
+- Jobs with keys (uploads, release gates, health checks) stay on GitHub's machines, since these Macs run
+  pull requests' code. A job that needs Linux, Docker, Windows or an emulator stays there too.
 
 ## Changing this repo
 

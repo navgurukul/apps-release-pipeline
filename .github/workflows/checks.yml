@@ -4,6 +4,8 @@
 # request that fails one can't merge. While it is false the commands run and report, and the job passes.
 # `checks.node` sets up Node and runs `npm ci`; `checks.java` sets up that JDK and Gradle (with its cache) for
 # Android and Kotlin apps, whose commands call ./gradlew. An app may set both.
+# Runs on our own machines where the variable TEST_RUNNER reaches the app's repository (README: Our own
+# machines), and on GitHub's otherwise.
 #
 #   on: { pull_request: {}, push: { branches: [main] } }
 #   jobs:
@@ -24,7 +26,7 @@ permissions:
 jobs:
   all:
     name: All checks
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.TEST_RUNNER || '"ubuntu-latest"') }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

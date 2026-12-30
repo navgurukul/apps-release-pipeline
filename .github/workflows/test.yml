@@ -40,6 +40,9 @@ jobs:
       - name: Every registry row
         run: python -I .technical-os/tools/registry.py check
 
+      - name: The machines' setup script
+        run: shellcheck --severity=warning .technical-os/machines/setup-mac.sh
+
       - name: The kit scans itself
         run: gitleaks git .technical-os --config "$RUNNER_TEMP/gitleaks.toml" --redact --no-banner --exit-code 1
 
