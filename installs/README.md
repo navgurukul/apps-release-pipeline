@@ -66,7 +66,8 @@ A GET to the same address answers 200 while the counter works.
 ## Adding an app
 
 1. In the app: read the referrer once, send the count, try again until it has arrived. `InstallCounter.kt` and
-   `core/InstallCount.kt` in `navgurukul/ccc-exam-prep` are the ones to copy; Expo apps have
+   `core/InstallCount.kt` in `navgurukul/ccc-exam-prep` are the ones to copy. An app that already uses WorkManager copies
+   the package `org.navgurukul.installs` from `navgurukul/grammar-power-android` instead. Expo apps have
    `Application.getInstallReferrerAsync()`.
 2. Its package name in `APPS` (`function/handler.ts`), and deploy the function.
 3. `installs = true` in its row in `registry/apps.toml` and `"counts": true` in `links.html`, once the app's main branch

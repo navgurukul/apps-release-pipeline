@@ -131,7 +131,7 @@ repo = "navgurukul/grammar-power-android"
 owners = ["abhishekgupta92"]
 platform = "play"
 package = "org.navgurukul.grammarpower"
-installs = false
+installs = true
 proxy = "none"
 mode = "dry-run"
 # checks.java needs the Gradle setup in checks.yml (pull request "PR checks for Gradle apps").

@@ -17,6 +17,8 @@ export const APPS = [
   "org.navgurukul.ellatutor", // Ella
   "org.navgurukul.crumbs", // Crumbs
   "com.navgurukul.tidbit", // Tidbit
+  "org.navgurukul.grammarpower", // Grammar Power
+  "org.navgurukul.wordpower", // Word Power
 ];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
