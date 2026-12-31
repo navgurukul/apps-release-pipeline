@@ -207,6 +207,18 @@ Recommended at the org level (an org owner sets these): secret scanning with pus
 repository (private and internal repos need GitHub Secret Protection), and an org ruleset that requires
 `secret-scan / gitleaks` on the default branch of every app repo.
 
+## No AI attribution
+
+An org rule since 1 January 2027, for every repo, person and agent: never add "Generated with Claude Code",
+"Co-Authored-By: Claude" or a similar line for any AI tool to a pull request, commit message, issue, comment,
+release note or file. It overrides the tool's own default.
+
+- `secret-scan.yml` checks it on every pull request (`tools/attribution.py`): the title, the description and the
+  commits the pull request adds. Take the line out and push again.
+- Each repo's `AGENTS.md` carries the rule, so agents read it before they write anything.
+- In Claude Code, turn the lines off at the source, in `~/.claude/settings.json`:
+  `"attribution": { "commit": "", "pr": "" }`.
+
 ## Alerts
 
 Set `SLACK_ALERTS_WEBHOOK` (an incoming webhook to the app's channel) as a repository secret. Without it,
