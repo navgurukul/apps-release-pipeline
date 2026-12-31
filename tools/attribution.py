@@ -8,11 +8,16 @@ import re
 import subprocess
 import sys
 
-AI = r"(?:Claude|Codex|ChatGPT|Copilot|Cursor|Gemini|Devin|Jules)"
+TOOL = r"(?:GitHub\s+)?(?:Claude|Codex|ChatGPT|Copilot|Cursor|Gemini|Devin|Jules)\b(?:[ -][\w.\-]+){0,3}"
+# A co-author line counts only for a tool: people are called Claude and Jules too.
+COAUTHOR = (
+    r"(?:Claude\s+(?:Code|Opus|Sonnet|Haiku|Fable)\b.*|(?:GitHub\s+)?Copilot\b.*|Codex\b.*|ChatGPT\b.*|Cursor\s+Agent\b.*"
+    r"|.*<(?:[^>]*@(?:anthropic|openai|cursor)\.com|[^>]*(?:copilot|codex|devin-ai|labs-jules)[^>]*@users\.noreply\.github\.com)>.*)"
+)
 LINE = re.compile(
     rf"""^[\s>*_\-]*(?:🤖\s*)?[*_]*(?:
-        (?:Generated|Created|Made|Written|Built)\s+(?:with|by|using)\s+\[?{AI}\b(?:\s+Code)?\]?(?:\s*\(https?://[^)\s]*\))?
-      | Co-Authored-By:\s*{AI}\b.*
+        (?:Generated|Created|Made|Written|Built)\s+(?:with|by|using)\s+[*_]*\[?[*_]*{TOOL}[*_]*\]?(?:\s*\(https?://[^)\s]*\))?
+      | Co-Authored-By:\s*{COAUTHOR}
     )[*_.\s]*$""",
     re.I | re.X | re.M,
 )
@@ -26,9 +31,9 @@ def found(text):
 def main(argv):
     bad = [("the description", x) for x in found(os.environ.get("PR_TITLE")) + found(os.environ.get("PR_BODY"))]
     if len(argv) > 1:
-        log = subprocess.run(["git", "log", "--format=%h%x00%B%x1e", argv[1]], capture_output=True, text=True, check=True).stdout
-        for entry in log.split("\x1e"):
-            sha, _, message = entry.strip().partition("\x00")
+        log = subprocess.run(["git", "log", "-z", "--format=%h%n%B", argv[1]], capture_output=True, text=True, check=True).stdout
+        for entry in log.split("\0"):
+            sha, _, message = entry.strip().partition("\n")
             bad += [(f"commit {sha}", x) for x in found(message)]
     for where, line in bad:
         print(f"::error::AI attribution in {where}: {line}")

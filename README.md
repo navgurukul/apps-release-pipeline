@@ -214,7 +214,8 @@ An org rule since 1 January 2027, for every repo, person and agent: never add "G
 release note or file. It overrides the tool's own default.
 
 - `secret-scan.yml` checks it on every pull request (`tools/attribution.py`): the title, the description and the
-  commits the pull request adds. Take the line out and push again.
+  commits the pull request adds. Take the line out and push again. To check again when only the description
+  is edited, the app's calling workflow needs `types: [opened, synchronize, reopened, edited]` under `pull_request`.
 - Each repo's `AGENTS.md` carries the rule, so agents read it before they write anything.
 - In Claude Code, turn the lines off at the source, in `~/.claude/settings.json`:
   `"attribution": { "commit": "", "pr": "" }`.
