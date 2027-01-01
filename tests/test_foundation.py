@@ -1,5 +1,6 @@
 """The foundation's other parts: chance, the health check, the bundle checks, the daily summary and the
 registry's switches. Run: python -I -m unittest discover -s tests"""
+import contextlib
 import datetime as dt
 import io
 import struct
@@ -7,6 +8,7 @@ import sys
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import health  # noqa: E402
@@ -60,6 +62,32 @@ class Health(unittest.TestCase):
         self.assertIn("Still failing", health.message(app, bad, ["failure"] * 6 + ["success"]))
         self.assertIn("Back to normal", health.message(app, good, ["failure"]))
         self.assertEqual(health.message(app, good, ["success"]), "")
+
+    def run_check(self, result, before):
+        """One run of the check with its outputs, as health.yml reads them."""
+        row = {"name": "https://x", "result": result, "why": "why"}
+        github = mock.Mock(**{"return_value.call.return_value": {"workflow_runs": [{"conclusion": c} for c in before]}})
+        got = {}
+        with mock.patch.multiple(health, run_checks=lambda app, t: [row], GitHub=github, out=got.__setitem__), \
+                mock.patch.object(sys, "argv", ["health.py", "--repo", "navgurukul/crumbs"]), \
+                contextlib.redirect_stdout(io.StringIO()):
+            try:
+                health.main()
+                got["exit"] = 0
+            except SystemExit as e:
+                got["exit"] = e.code
+        return got
+
+    def test_only_back_to_normal_may_go_unsent(self):
+        # With no webhook a message that isn't optional fails the run. "Back to normal" must not: the next run would
+        # find that failure before it, have the same news, and fail again, for good.
+        good = self.run_check(health.PASS, ["failure"])
+        self.assertEqual((good["send"], good["optional"], good["exit"]), ("true", "true", 0))
+        for before in (["success"], ["failure"] * 6):
+            bad = self.run_check(health.FAIL, before)
+            self.assertEqual((bad["send"], bad["optional"], bad["exit"]), ("true", "false", 1))
+        quiet = self.run_check(health.PASS, ["success"])
+        self.assertEqual((quiet["send"], quiet["optional"], quiet["exit"]), ("false", "false", 0))
 
 
 def elf64(align):
