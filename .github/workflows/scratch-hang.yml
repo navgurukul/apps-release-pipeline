@@ -1,0 +1,40 @@
+name: Scratch, hangs
+on: pull_request
+permissions: {}
+jobs:
+  step-hangs:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    continue-on-error: true
+    outputs:
+      runner: ${{ steps.b.outputs.runner || steps.a.outputs.runner }}
+    steps:
+      - id: a
+        run: echo 'runner="ubuntu-latest"' >> "$GITHUB_OUTPUT"
+      - id: b
+        continue-on-error: true
+        timeout-minutes: 1
+        run: sleep 200
+  job-hangs:
+    runs-on: ubuntu-slim
+    timeout-minutes: 1
+    continue-on-error: true
+    outputs:
+      runner: ${{ steps.a.outputs.runner }}
+    steps:
+      - id: a
+        run: echo 'runner="ubuntu-latest"' >> "$GITHUB_OUTPUT"
+      - run: sleep 200
+  job-fails:
+    runs-on: ubuntu-slim
+    continue-on-error: true
+    steps:
+      - run: "false"
+  seen:
+    needs: [step-hangs, job-hangs, job-fails]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-slim
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: echo "$NEEDS"
