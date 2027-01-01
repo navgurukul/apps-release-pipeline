@@ -30,6 +30,23 @@ NavGurukul's learning apps are spread over a few repos. Each has one job:
 
 Private repos open only for NavGurukul members.
 
+## Before you start working
+
+Every contributor does this once on each computer, before the first commit or pull request in any NavGurukul repo:
+
+1. **Turn off AI attribution in Claude Code.** By default it adds "Generated with Claude Code" and
+   "Co-Authored-By: Claude" to pull requests and commits, which our rule bans ([why and how it is
+   checked](#no-ai-attribution)). Add this to `~/.claude/settings.json` (on Windows,
+   `%USERPROFILE%\.claude\settings.json`), next to what is already there:
+
+   ```json
+   "attribution": { "commit": "", "pr": "", "sessionUrl": false }
+   ```
+
+   Or ask Claude Code: "Turn off attribution for commits, pull requests and session links in my user settings."
+   Start a new session afterwards. In any other AI tool, turn off the same kind of line.
+2. **Check it.** Your next commit and pull request must have no such line. If one does, take it out before you push.
+
 ## Releases
 
 Every app gets the foundation Ella's Play app runs on (`navgurukul/ella_mobile`): built in CI, checked and
@@ -51,6 +68,7 @@ rules, with no AI in the go/no-go. The rules are Ella's own. What differs from a
 | `actions/changes` | Whether the app changed since its last upload, and testers' notes. |
 | `actions/scan-build` | Opens bundles, installers and web builds and scans what ships. |
 | `registry/apps.toml` | Every app: repo, owners, platform, package, proxy, mode, limits, and the parts it has switched on. |
+| `machines/setup-mac.sh` | Turns a Mac with Apple silicon into one of our own machines for checks. |
 | `installs/` | Referral links: the one format for every app's Play links, a page that makes them, and the counter of the installs each one brings. |
 
 ### What each app switches on
@@ -206,11 +224,46 @@ Recommended at the org level (an org owner sets these): secret scanning with pus
 repository (private and internal repos need GitHub Secret Protection), and an org ruleset that requires
 `secret-scan / gitleaks` on the default branch of every app repo.
 
+## No AI attribution
+
+An org rule since 1 January 2027, for every repo, person and agent: never add "Generated with Claude Code",
+"Co-Authored-By: Claude" or a similar line for any AI tool to a pull request, commit message, issue, comment,
+release note or file. It overrides the tool's own default.
+
+- `secret-scan.yml` checks it on every pull request (`tools/attribution.py`): the title, the description and the
+  commits the pull request adds. Take the line out and push again. To check again when only the description
+  is edited, the app's calling workflow needs `types: [opened, synchronize, reopened, edited]` under `pull_request`.
+- Each repo's `AGENTS.md` carries the rule, so agents read it before they write anything.
+- Every contributor turns the lines off at the source first: [Before you start working](#before-you-start-working).
+
 ## Alerts
 
 Set `SLACK_ALERTS_WEBHOOK` (an incoming webhook to the app's channel) as a repository secret. Without it,
 nothing reaches Slack: the release gate and the daily summary say so in a warning and pass, and a health
 check with something to report fails, so a missed alert still shows red.
+
+## Our own machines
+
+The checks and the secret scan can run on NavGurukul's own Macs, for private repositories only. Two
+variables of the organization say where, and a repository that they don't reach uses GitHub's machines:
+
+| Variable | Jobs |
+|---|---|
+| `TEST_RUNNER` | long ones: tests, lint, builds |
+| `HELPER_RUNNER` | quick ones: the secret scan, small steps |
+
+- **Add an app that uses this repo's checks:** give its repository access to both variables. Nothing in
+  the app changes.
+- **Add a workflow of an app's own:** in the job, replace `runs-on: ubuntu-latest` with
+  `runs-on: ${{ fromJSON(vars.TEST_RUNNER || '"ubuntu-latest"') }}`.
+- **Add a machine:** on a Mac with Apple silicon and macOS 15 or newer, download `machines/setup-mac.sh` at
+  a commit that you have read, and run `sudo bash setup-mac.sh join`. It asks for a runner token, which an
+  owner of the organization finds under Settings → Actions → Runner groups → `ng-shared` → New runner.
+  Nothing changes in any repository.
+- **Keep one app on GitHub's machines:** give its repository a variable of the same name with the value
+  `"ubuntu-latest"`, quotes included. A repository's own variable wins over the organization's.
+- Jobs with keys (uploads, release gates, health checks) stay on GitHub's machines, since these Macs run
+  pull requests' code. A job that needs Linux, Docker, Windows or an emulator stays there too.
 
 ## Changing this repo
 
