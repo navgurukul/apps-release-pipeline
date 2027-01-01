@@ -236,8 +236,9 @@ release note or file. It overrides the tool's own default.
   commits the pull request adds. Take the line out and push again. To check again when only the description
   is edited, the app's calling workflow needs `types: [opened, synchronize, reopened, edited]` under `pull_request`.
 - Each repo's `AGENTS.md` carries the rule, so agents read it before they write anything.
-- In every repo we work in now, `.claude/settings.json` turns the lines off for everyone who uses Claude Code there, also in the cloud,
-  where a person's own settings don't reach. **In a new repo, or an old one you pick up again, add it on the first day:**
+- In every repo we work in now, `.claude/settings.json` turns the lines off for everyone who uses Claude Code there.
+  A cloud session reads it only when it was started with that one repo. With several repos, it skips this setting, so
+  check the commits and the PR text for these lines yourself. **In a new repo, or an old one you pick up again, add it on the first day:**
   `{ "attribution": { "commit": "", "pr": "", "sessionUrl": false } }`.
 - Every contributor turns the lines off at the source first: [Before you start working](#before-you-start-working).
 
