@@ -1,0 +1,32 @@
+# Once a day: does the install counter (installs/) work, and does the function that is running take every app that counts
+# its installs? Merging a new app here isn't enough, the function has to be deployed too. Phones keep what the counter
+# doesn't take and send it later, so a red run here is worth fixing soon, but nothing is lost yet.
+#
+# GitHub mails a failed run to whoever last changed the schedule below.
+name: Install counter
+
+on:
+  schedule:
+    - cron: "47 3 * * *" # 9:17 AM in India
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: It works and takes every app
+        # Three tries, so that a moment without an answer isn't a red run.
+        run: |
+          for wait in 0 30 90; do
+            sleep "$wait"
+            python3 -I tools/registry.py counter && exit 0
+          done
+          exit 1

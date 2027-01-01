@@ -1,7 +1,7 @@
 // node --test installs/tests/handler.test.ts   (Node 24, no packages needed)
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type Count, handle, read } from "../function/handler.ts";
+import { APPS, type Count, handle, read } from "../function/handler.ts";
 
 const NOW = Date.parse("2026-12-28T06:30:00Z");
 const good = {
@@ -45,6 +45,9 @@ test("says whether it works", async () => {
   assert.equal(await ask(ready), 200);
   assert.equal(await ask(async () => false), 503);
   assert.equal(await ask(async () => { throw new Error("no connection"); }), 503);
+  // The daily check (tools/registry.py counter) reads which apps the running function takes.
+  const answer = await handle(new Request("https://example.org"), { save: () => assert.fail(), ready }, NOW);
+  assert.deepEqual((await answer.text()).split("\n"), ["ok", ...APPS]);
 });
 
 test("counts a phone whose clock is wrong under today, in India", () => {

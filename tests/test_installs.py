@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 from kit import RegistryError, load_registry  # noqa: E402
-from registry import check_installs  # noqa: E402
+from registry import check_counter, check_installs  # noqa: E402
 
 
 class Installs(unittest.TestCase):
@@ -49,6 +49,15 @@ class Installs(unittest.TestCase):
         rows = [{"tag": key.replace("-", "_"), "name": row["name"], "package": row["package"], "counts": row["installs"]}
                 for key, row in self.apps.items() if row["platform"] == "play"]
         self.assertEqual(listed, sorted(rows, key=lambda r: r["name"]))
+
+    def test_the_counter_that_runs_must_take_every_app_that_counts(self):
+        taken = [row["package"] for row in self.apps.values() if row.get("installs")]
+        check_counter(self.apps, "\n".join(["ok", *taken]))
+        with self.assertRaisesRegex(RegistryError, "refuses Crumbs.*deploy"):
+            check_counter(self.apps, "\n".join(["ok", *(p for p in taken if p != "org.navgurukul.crumbs")]))
+        for broken in ("no table", "", "<html>"):
+            with self.assertRaisesRegex(RegistryError, "doesn't work"):
+                check_counter(self.apps, broken)
 
 
 if __name__ == "__main__":

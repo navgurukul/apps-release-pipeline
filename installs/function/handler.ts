@@ -68,11 +68,11 @@ export type Table = {
   ready: () => Promise<boolean>;
 };
 
-/** Answers a request: an app's POST with its count, or a GET that asks whether the counter works. */
+/** Answers a request: an app's POST with its count, or a GET that asks whether the counter works and which apps it takes. */
 export async function handle(request: Request, { save, ready }: Table, now = Date.now()): Promise<Response> {
   if (request.method === "GET") {
     const ok = await ready().catch(() => false);
-    return new Response(ok ? "ok" : "no table", { status: ok ? 200 : 503 });
+    return new Response(ok ? ["ok", ...APPS].join("\n") : "no table", { status: ok ? 200 : 503 });
   }
   if (request.method !== "POST") return new Response(null, { status: 405, headers: { allow: "GET, POST" } });
   if (Number(request.headers.get("content-length") ?? 0) > LONGEST_BODY) return new Response(null, { status: 413 });

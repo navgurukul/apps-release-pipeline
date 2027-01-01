@@ -55,7 +55,7 @@ test("gives no link for what it can't use", () => {
 });
 
 /** The page with just enough of a browser under it to fill in the boxes and press the button. */
-function open(clipboard: (text: string) => Promise<void>) {
+function open(clipboard: (text: string) => Promise<void>, apps = APPS) {
   const elements: Record<string, any> = {};
   for (const [, id] of html.matchAll(/ id="(\w+)"/g)) {
     elements[id] = {
@@ -64,7 +64,7 @@ function open(clipboard: (text: string) => Promise<void>) {
       add(option: { value: string }) { this.value ||= option.value; },
     };
   }
-  elements.apps.textContent = part("apps");
+  elements.apps.textContent = JSON.stringify(apps);
   let marked: unknown;
   vm.runInNewContext(`${part("maker")};${part("page")}`, {
     document: { getElementById: (id: string) => elements[id] ?? assert.fail(`no ${id} on the page`) },
@@ -78,7 +78,7 @@ function open(clipboard: (text: string) => Promise<void>) {
 
 test("the page shows the link, says how it is counted, and copies it", async () => {
   const copied: string[] = [];
-  const page = open(async (text) => void copied.push(text));
+  const page = open(async (text) => void copied.push(text), [...APPS, { tag: "new_app", name: "New App", package: "org.navgurukul.new", counts: false }]);
   assert.ok(page.copy.disabled && page.link.hidden);
   page.type("who", "Kiran");
   assert.ok(page.copy.disabled);
@@ -88,8 +88,8 @@ test("the page shows the link, says how it is counted, and copies it", async () 
   await page.copy.on.click();
   assert.deepEqual(copied, [make(ccc, "Kiran", "growth").link]);
   assert.equal(page.copy.textContent, "Copied");
-  page.type("app", "tidbit");
-  assert.match(page.says.textContent, /doesn't count installs yet/);
+  page.type("app", "new_app");
+  assert.match(page.says.textContent, /New App doesn't count installs yet/);
   assert.equal(page.copy.textContent, "Copy link");
   page.type("who", "kiran@example.org");
   assert.ok(page.copy.disabled && page.link.hidden && page.says.className === "bad");
