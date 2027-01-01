@@ -5,12 +5,14 @@
 # `checks.node` sets up Node and runs `npm ci`; `checks.java` sets up that JDK and Gradle (with its cache) for
 # Android and Kotlin apps, whose commands call ./gradlew. An app may set both.
 # Runs on our own machines where the variable TEST_RUNNER reaches the app's repository (README: Our own
-# machines), and on GitHub's otherwise.
+# machines), and on GitHub's otherwise, or while ours are offline.
 #
 #   on: { pull_request: {}, push: { branches: [main] } }
 #   jobs:
 #     checks:
 #       uses: navgurukul/apps-release-pipeline/.github/workflows/checks.yml@v1
+#       secrets:
+#         RUNNER_STATUS_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
 name: Checks
 
 on:
@@ -19,14 +21,50 @@ on:
       kit-ref:
         type: string
         default: v1
+    secrets:
+      RUNNER_STATUS_TOKEN:
+        description: Reads which of our own machines are online. Without it the job runs on GitHub's.
+        required: false
 
 permissions:
   contents: read
 
 jobs:
+  # Runs only where TEST_RUNNER names our own machines. When GitHub refuses jobs, as it does once its allowance has run
+  # out, it refuses this one too: then there is no output, and the job below goes to our machine by the variable.
+  pick:
+    name: Pick a machine
+    if: ${{ contains(vars.TEST_RUNNER, 'self-hosted') }}
+    runs-on: ubuntu-slim
+    timeout-minutes: 3
+    continue-on-error: true
+    outputs:
+      runner: ${{ steps.pick.outputs.runner }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        continue-on-error: true
+        with:
+          repository: navgurukul/apps-release-pipeline
+          ref: ${{ inputs.kit-ref }}
+          path: .technical-os
+          persist-credentials: false
+
+      - name: Ours if one is online, GitHub's if not
+        id: pick
+        env:
+          RUNNER: ${{ vars.TEST_RUNNER }}
+          RUNNER_STATUS_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
+        run: |
+          if ! python3 -I .technical-os/tools/pick_runner.py "$GITHUB_REPOSITORY_OWNER"; then
+            echo "::warning::The pick itself failed (above), so this runs on GitHub's machines."
+            echo 'runner="ubuntu-latest"' >> "$GITHUB_OUTPUT"
+          fi
+
   all:
     name: All checks
-    runs-on: ${{ fromJSON(vars.TEST_RUNNER || '"ubuntu-latest"') }}
+    needs: pick
+    if: ${{ !cancelled() }}
+    runs-on: ${{ fromJSON(needs.pick.outputs.runner || vars.TEST_RUNNER || '"ubuntu-latest"') }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
