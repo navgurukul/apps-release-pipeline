@@ -258,10 +258,18 @@ variables of the organization say where, and a repository that they don't reach 
 | `TEST_RUNNER` | long ones: tests, lint, builds |
 | `HELPER_RUNNER` | quick ones: the secret scan, small steps |
 
-- **Add an app that uses this repo's checks:** give its repository access to both variables. Nothing in
-  the app changes.
+- **Add an app that uses this repo's checks:** give its repository access to both variables and to the secret
+  `RUNNER_STATUS_TOKEN`, and pass the secret on in its `checks.yml` and `secret-scan.yml`, under `uses:`:
+
+  ```yaml
+      secrets:
+        RUNNER_STATUS_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
+  ```
+
+  Without the secret the app's checks still run, on GitHub's machines.
 - **Add a workflow of an app's own:** in the job, replace `runs-on: ubuntu-latest` with
-  `runs-on: ${{ fromJSON(vars.TEST_RUNNER || '"ubuntu-latest"') }}`.
+  `runs-on: ${{ fromJSON(vars.TEST_RUNNER || '"ubuntu-latest"') }}`. Such a job waits while our machines are
+  offline, unless its workflow also has the `pick` job of `checks.yml`.
 - **Add a machine:** on a Mac with Apple silicon and macOS 15 or newer, download `machines/setup-mac.sh` at
   a commit that you have read, and run `sudo bash setup-mac.sh join`. It asks for a runner token, which an
   owner of the organization finds under Settings → Actions → Runner groups → `ng-shared` → New runner.
@@ -270,6 +278,31 @@ variables of the organization say where, and a repository that they don't reach 
   `"ubuntu-latest"`, quotes included. A repository's own variable wins over the organization's.
 - Jobs with keys (uploads, release gates, health checks) stay on GitHub's machines, since these Macs run
   pull requests' code. A job that needs Linux, Docker, Windows or an emulator stays there too.
+
+### When our machines are offline
+
+GitHub has no backup for an offline machine: a job sent to one waits, and fails after 24 hours. So where a variable
+names our machines, the checks and the secret scan each start with a small job, "Pick a machine", on a GitHub machine.
+It looks which of ours are online (`tools/pick_runner.py`), and the real job goes there:
+
+| When | The job |
+|---|---|
+| One of our machines for it is online | runs on ours |
+| They are online but all busy | waits its turn on ours; each job there ends within its time limit |
+| They are all offline | runs on GitHub's |
+| The key is missing or expired, or GitHub doesn't answer | runs on GitHub's, with a warning in the run |
+| GitHub refuses jobs (its allowance has run out) | goes to ours, because the small job is refused too; that one shows red, and it isn't a required check |
+| GitHub refuses jobs and ours are offline | waits for ours |
+
+- **Cost:** one minute for each run of the checks and one for the scan, on GitHub's smallest Linux machine
+  (`ubuntu-slim`, a third of the usual price). An app that the variables don't reach skips it.
+- **The key:** `RUNNER_STATUS_TOKEN`, a secret of the organization for the same repositories as the variables. It is a
+  fine-grained personal access token of an owner of the organization, with `navgurukul` as its resource owner and one
+  permission, organization → "Self-hosted runners": read-only. It can't change a machine or read any code. It runs out
+  after the time its maker sets: put that day in an app's `SECRET_EXPIRY`.
+- **A machine that goes offline after the pick** still leaves its job waiting. Cancel the run and re-run all its jobs.
+- It looks only at the organization's machines, not at one added for a single repository (`setup-mac.sh add`).
+- The names of the required checks stay the same: `checks / All checks` and `secret-scan / gitleaks`.
 
 ## Changing this repo
 

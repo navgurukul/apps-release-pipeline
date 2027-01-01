@@ -1,6 +1,6 @@
 # This repo's own checks, on every pull request and push: its tests, every registry row, this repo's own
-# history, and a planted key that the build scan must catch. A change here reaches apps only when
-# the v1 tag moves (README: Changing this repo), so these run before that.
+# history, a planted key that the build scan must catch, and the pick between our machines and GitHub's. A
+# change here reaches apps only when the v1 tag moves (README: Changing this repo), so these run before that.
 name: Test apps-release-pipeline
 
 on:
@@ -76,3 +76,30 @@ jobs:
             exit 1
           fi
           echo "The build scan caught the planted key."
+
+  # The pick on the small machine it runs on for apps. With no key it must choose GitHub's.
+  pick:
+    runs-on: ubuntu-slim
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Pick a machine with no key
+        id: pick
+        env:
+          RUNNER: '["self-hosted","ng-heavy"]'
+        run: python3 -I tools/pick_runner.py "$GITHUB_REPOSITORY_OWNER"
+
+      - name: It chose GitHub's
+        env:
+          PICKED: ${{ steps.pick.outputs.runner }}
+        run: test "$PICKED" = '"ubuntu-latest"'
+
+  # The shared scan as an app calls it, at this commit. No variable names our machines here, so its pick is skipped and the
+  # scan must still run.
+  secret-scan:
+    uses: ./.github/workflows/secret-scan.yml
+    with:
+      kit-ref: ${{ github.sha }}
