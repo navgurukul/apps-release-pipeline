@@ -30,6 +30,23 @@ NavGurukul's learning apps are spread over a few repos. Each has one job:
 
 Private repos open only for NavGurukul members.
 
+## Before you start working
+
+Every contributor does this once on each computer, before the first commit or pull request in any NavGurukul repo:
+
+1. **Turn off AI attribution in Claude Code.** By default it adds "Generated with Claude Code" and
+   "Co-Authored-By: Claude" to pull requests and commits, which our rule bans ([why and how it is
+   checked](#no-ai-attribution)). Add this to `~/.claude/settings.json` (on Windows,
+   `%USERPROFILE%\.claude\settings.json`), next to what is already there:
+
+   ```json
+   "attribution": { "commit": "", "pr": "", "sessionUrl": false }
+   ```
+
+   Or ask Claude Code: "Turn off attribution for commits, pull requests and session links in my user settings."
+   Start a new session afterwards. In any other AI tool, turn off the same kind of line.
+2. **Check it.** Your next commit and pull request must have no such line. If one does, take it out before you push.
+
 ## Releases
 
 Every app gets the foundation Ella's Play app runs on (`navgurukul/ella_mobile`): built in CI, checked and
@@ -217,8 +234,7 @@ release note or file. It overrides the tool's own default.
   commits the pull request adds. Take the line out and push again. To check again when only the description
   is edited, the app's calling workflow needs `types: [opened, synchronize, reopened, edited]` under `pull_request`.
 - Each repo's `AGENTS.md` carries the rule, so agents read it before they write anything.
-- In Claude Code, turn the lines off at the source, in `~/.claude/settings.json`:
-  `"attribution": { "commit": "", "pr": "" }`.
+- Every contributor turns the lines off at the source first: [Before you start working](#before-you-start-working).
 
 ## Alerts
 
