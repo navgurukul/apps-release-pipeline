@@ -2,38 +2,5 @@ name: Scratch, to be cancelled
 on: pull_request
 permissions: {}
 jobs:
-  pick:
-    runs-on: ubuntu-slim
-    timeout-minutes: 5
-    continue-on-error: true
-    outputs:
-      runner: ${{ steps.a.outputs.runner }}
-    steps:
-      - id: a
-        run: echo 'runner="ubuntu-latest"' >> "$GITHUB_OUTPUT"
-      - run: sleep 200
-  early:
-    needs: pick
-    if: ${{ !cancelled() || needs.pick.result == 'cancelled' }}
-    runs-on: ${{ fromJSON(needs.pick.result == 'cancelled' && '"ubuntu-slim"' || needs.pick.outputs.runner || '"ubuntu-latest"') }}
-    steps:
-      - if: ${{ needs.pick.result == 'cancelled' }}
-        run: echo "pick was cancelled"; exit 1
-      - run: echo "RAN FOR REAL"
-  quick:
-    runs-on: ubuntu-slim
-    continue-on-error: true
-    steps:
-      - run: "true"
-  running:
-    needs: quick
-    if: ${{ !cancelled() || needs.quick.result == 'cancelled' }}
-    runs-on: ubuntu-slim
-    steps:
-      - run: sleep 200
-  old:
-    needs: pick
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-slim
-    steps:
-      - run: "true"
+  checks:
+    uses: ./.github/workflows/scratch-called.yml

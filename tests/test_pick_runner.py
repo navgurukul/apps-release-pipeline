@@ -108,10 +108,13 @@ class Workflows(unittest.TestCase):
     """The two workflows that can use our machines, as text: what the real job does when the pick gave no answer."""
 
     def each(self):
+        """(the variable, the job that picks, the real job) of each workflow."""
         for name, variable, job in (("checks.yml", "TEST_RUNNER", "all"), ("secret-scan.yml", "HELPER_RUNNER", "gitleaks")):
-            with self.subTest(workflow=name):
-                text = (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
-                yield variable, *re.search(rf"\n  pick:\n(.*?)\n  {job}:\n(.*)", text, re.S).groups()
+            text = (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
+            yield variable, *re.search(rf"\n  pick:\n(.*?\n)\n  {job}:\n(.*)", text, re.S).groups()
+
+    def steps(self, job):
+        return re.split(r"^      - ", job.split("    steps:\n", 1)[1], flags=re.M)[1:]
 
     def test_only_apps_with_our_machines_pick(self):
         for variable, picking, _ in self.each():
@@ -128,7 +131,7 @@ class Workflows(unittest.TestCase):
         # The first step has GitHub's as the answer, and every step after it ends before the job's own limit.
         for _, picking, _ in self.each():
             self.assertIn("runner: ${{ steps.pick.outputs.runner || steps.started.outputs.runner }}\n", picking)
-            first, *later = re.split(r"\n      - ", picking.split("    steps:\n", 1)[1])
+            first, *later = self.steps(picking)
             self.assertIn(f"id: started\n        run: echo 'runner={GITHUB}' >> \"$GITHUB_OUTPUT\"", first)
             limits = [int(re.search(r"\n        timeout-minutes: (\d+)\n", step).group(1)) for step in later]
             self.assertTrue(all("\n        continue-on-error: true\n" in step for step in later))
@@ -139,7 +142,7 @@ class Workflows(unittest.TestCase):
         for _, _, running in self.each():
             self.assertIn("    if: ${{ !cancelled() || needs.pick.result == 'cancelled' }}\n", running)
             self.assertIn("fromJSON(needs.pick.result == 'cancelled' && '\"ubuntu-slim\"' || ", running)
-            first = re.split(r"\n      - ", running.split("    steps:\n", 1)[1])[0]
+            first = self.steps(running)[0]
             self.assertIn("if: ${{ needs.pick.result == 'cancelled' }}\n", first)
             self.assertIn("exit 1", first)
 

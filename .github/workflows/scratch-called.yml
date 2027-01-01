@@ -1,0 +1,23 @@
+name: Scratch, called
+on: workflow_call
+permissions: {}
+jobs:
+  pick:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      - run: sleep 200
+  merged-in-23:
+    needs: pick
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-slim
+    steps:
+      - run: "true"
+  new:
+    needs: pick
+    if: ${{ !cancelled() || needs.pick.result == 'cancelled' }}
+    runs-on: ubuntu-slim
+    steps:
+      - if: ${{ needs.pick.result == 'cancelled' }}
+        run: exit 1
