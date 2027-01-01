@@ -2,7 +2,8 @@
 # learners still start sessions at the usual rate, DeepSeek still has money for answers, and no secret runs
 # out soon, each as the app's row turns it on (`health` in registry/apps.toml). A failed check turns the run
 # red, and the release gate holds every step forward while the newest run is red or more than a few hours old.
-# Slack hears when it turns bad, every six hours while it stays bad, and when it passes again.
+# Slack hears when it turns bad, every six hours while it stays bad, and when it passes again. Without a webhook,
+# a message about a problem fails the run, and "Back to normal" only warns.
 #
 # The app's workflow must be named health.yml (or set `health.workflow` in its row):
 #   on: { schedule: [{ cron: "5 * * * *" }], workflow_dispatch: {} }
@@ -60,6 +61,7 @@ jobs:
         with:
           webhook: ${{ secrets.SLACK_ALERTS_WEBHOOK }}
           text: ${{ steps.check.outputs.text }}
+          optional: ${{ steps.check.outputs.optional }}
 
       - name: Result
         env:

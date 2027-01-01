@@ -10,8 +10,9 @@ the app's row turns it on (`health` in registry/apps.toml).
   python -I tools/health.py --repo navgurukul/crumbs [--registry registry/apps.toml] [--report report.md]
 
 Exits 1 when a check fails, so the run shows red, and the release gate holds every step forward while the
-newest run is red or older than health_fresh_hours. Writes `send` and `text` (GITHUB_OUTPUT): Slack hears when
-the health turns bad, every six hours while it stays bad, and when it is good again.
+newest run is red or older than health_fresh_hours. Writes `send`, `text` and `optional` (GITHUB_OUTPUT): Slack
+hears when the health turns bad, every six hours while it stays bad, and when it is good again. Only that last one is
+optional: with no webhook it must not fail a healthy run, or the next run would find a failure before it and fail too.
 """
 import argparse
 import datetime as dt
@@ -32,6 +33,7 @@ ACTIVITY = {"hours": 3, "weeks": [1, 2, 3], "min_expected": 15, "min_share": 0.4
 DEEPSEEK_MIN = {"USD": 10, "CNY": 70}
 WARN_DAYS = 14
 REPEAT_RUNS = 6
+BACK_TO_NORMAL = "🟢 *Back to normal*"
 
 
 def judge_activity(cfg, now_count, earlier):
@@ -148,7 +150,7 @@ def message(app, rows, previous):
         lines += [f"• {r['name']}: {r['why']}" for r in failed]
         return "\n".join(lines)
     if bad_before:
-        return f"🟢 *Back to normal* · Health · {name}\n*Every health check passes again.*"
+        return f"{BACK_TO_NORMAL} · Health · {name}\n*Every health check passes again.*"
     if warned and (dt.datetime.now(dt.timezone.utc).hour == 3):  # once a day
         return "\n".join([f"🟡 *Soon* · Health · {name}"] + [f"• {r['name']}: {r['why']}" for r in warned])
     return ""
@@ -180,6 +182,7 @@ def main():
     tell = message(app, rows, previous)
     out("send", str(bool(tell)).lower())
     out("text", tell or "-")
+    out("optional", str(tell.startswith(BACK_TO_NORMAL)).lower())
     if any(r["result"] == FAIL for r in rows):
         sys.exit(1)
 

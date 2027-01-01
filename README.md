@@ -240,7 +240,7 @@ release note or file. It overrides the tool's own default.
 
 Set `SLACK_ALERTS_WEBHOOK` (an incoming webhook to the app's channel) as a repository secret. Without it,
 nothing reaches Slack: the release gate and the daily summary say so in a warning and pass, and a health
-check with something to report fails, so a missed alert still shows red.
+check with a problem to report fails, so a missed alert still shows red. Its "Back to normal" only warns.
 
 ## Our own machines
 
