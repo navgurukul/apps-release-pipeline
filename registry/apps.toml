@@ -132,7 +132,7 @@ repo = "navgurukul/grammar-power-android"
 owners = ["abhishekgupta92"]
 platform = "play"
 package = "org.navgurukul.grammarpower"
-installs = true
+installs = false
 proxy = "none"
 mode = "dry-run"
 # checks.java needs the Gradle setup in checks.yml (pull request "PR checks for Gradle apps").
@@ -177,7 +177,7 @@ repo = "navgurukul/word-power-android"
 owners = ["abhishekgupta92"]
 platform = "play"
 package = "org.navgurukul.wordpower"
-installs = true
+installs = false
 proxy = "none"
 gate = "own"                      # play-internal.yml in the repo, then production by hand
 
