@@ -23,7 +23,8 @@
 #
 # A row: name, repo (owner/name; one repository, one app), owners (GitHub logins), platform ("play" or
 # "desktop-tauri"), package (Play), proxy (where AI and other paid calls go, or "none": keys never ship in an
-# app), mode ("dry-run" says what the gate would do; "auto" does it), gate ("own" for an app with its own).
+# app), mode ("dry-run" says what the gate would do; "auto" does it), gate ("own" for an app with its own, or one that
+# isn't on this pipeline yet).
 # A Play app's row also says installs: true once its main branch counts each install by the Play link it came from
 # (installs/README.md), false until then. The release gate doesn't read it.
 
@@ -85,7 +86,7 @@ repo = "navgurukul/tidbit-mobile"
 owners = ["amansharmma"]
 platform = "play"
 package = "com.navgurukul.tidbit"
-installs = false
+installs = true
 proxy = "Tidbit's API routes on EAS Hosting (src/app/api, tidbit-app.expo.app) hold the Sarvam and Supabase secret keys"
 mode = "dry-run"
 checks = { node = "22", run = ["npx expo lint", "npx tsc --noEmit"], required = false }
@@ -169,3 +170,23 @@ bundle = { page_16k = true }
 health = { expiry = true }
 # CCC Practice keeps no learner data by design (it only counts each install once, installs/), so it gates on time,
 # Play's rates and blockers.
+
+[apps.word-power]
+name = "Word Power"
+repo = "navgurukul/word-power-android"
+owners = ["abhishekgupta92"]
+platform = "play"
+package = "org.navgurukul.wordpower"
+installs = false
+proxy = "none"
+gate = "own"                      # play-internal.yml in the repo, then production by hand
+
+[apps.noodle]
+name = "Noodle"
+repo = "navgurukul/noodle-expo"
+owners = ["Hellrockerz"]
+platform = "play"
+package = "org.navgurukul.noodle"
+installs = true                   # only those from a shared link: it is for children
+proxy = "none"
+gate = "own"                      # not on this pipeline yet: built and released by hand

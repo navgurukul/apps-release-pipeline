@@ -4,15 +4,21 @@
       Checks every row, as the kit's own CI does on each change.
   python -I tools/registry.py get --repo navgurukul/tidbit-mobile --field package
       Prints one field of an app's row (with its platform's defaults filled in).
+  python -I tools/registry.py counter
+      Asks the install counter that is running whether it works and takes every app that counts its installs, once a day
+      (.github/workflows/install-counter.yml). A change to its list of apps does nothing until the function is deployed.
 """
 import argparse
 import json
 import re
 import sys
+import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit import KIT, RegistryError, app_for, load_registry, resolve  # noqa: E402
+
+COUNTER = "https://axusjxagwvbfwalcijfn.supabase.co/functions/v1/installs"
 
 
 def check_installs(apps):
@@ -35,6 +41,17 @@ def check_installs(apps):
     return [row.get("name", key) for key, row in apps.items() if row.get("installs") is False]
 
 
+def check_counter(apps, answer):
+    """The counter's answer to a GET: "ok", then the package of each app it takes, one a line."""
+    first, *taken = answer.split() or [""]
+    if first != "ok":
+        raise RegistryError(f"The install counter doesn't work: it says {answer[:200]!r}. Apps keep their counts meanwhile.")
+    refused = [row.get("name", key) for key, row in apps.items() if row.get("installs") and row.get("package") not in taken]
+    if refused:
+        raise RegistryError(f"The install counter refuses {', '.join(refused)}. Their phones keep their counts and try again: "
+                            "deploy installs/function (installs/README.md: Where it runs).")
+
+
 def main():
     p = argparse.ArgumentParser()
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -44,6 +61,7 @@ def main():
     g.add_argument("--registry", default="")
     g.add_argument("--repo", required=True)
     g.add_argument("--field", required=True)
+    sub.add_parser("counter").add_argument("--registry", default="")
     a = p.parse_args()
     try:
         reg = load_registry(a.registry or None)
@@ -61,6 +79,14 @@ def main():
             print(f"{len(reg.get('apps', {}))} apps, all rows fine.")
             if waiting:
                 print(f"Not counting installs by link yet: {', '.join(waiting)}.")
+        elif a.cmd == "counter":
+            try:
+                with urllib.request.urlopen(COUNTER, timeout=30) as r:
+                    answer = r.read().decode("utf-8", "replace")
+            except OSError as e:
+                raise RegistryError(f"The install counter doesn't answer: {e}. Apps keep their counts meanwhile.") from e
+            check_counter(reg.get("apps", {}), answer)
+            print("The install counter works and takes every app that counts its installs.")
         else:
             value = app_for(reg, a.repo).get(a.field)
             if value is None:
