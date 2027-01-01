@@ -291,6 +291,8 @@ It looks which of ours are online (`tools/pick_runner.py`), and the real job goe
 | They are online but all busy | waits its turn on ours; each job there ends within its time limit |
 | They are all offline | runs on GitHub's |
 | The key is missing or expired, or GitHub doesn't answer | runs on GitHub's, with a warning in the run |
+| The small job starts, then hangs or breaks | runs on GitHub's, after two minutes at most |
+| The run is cancelled during the small job | is cancelled too. GitHub doesn't count that as passed |
 | GitHub refuses jobs (its allowance has run out) | goes to ours, because the small job is refused too; that one shows red, and it isn't a required check |
 | GitHub refuses jobs and ours are offline | waits for ours |
 
@@ -301,6 +303,8 @@ It looks which of ours are online (`tools/pick_runner.py`), and the real job goe
   permission, organization → "Self-hosted runners": read-only. It can't change a machine or read any code. It runs out
   after the time its maker sets: put that day in an app's `SECRET_EXPIRY`.
 - **A machine that goes offline after the pick** still leaves its job waiting. Cancel the run and re-run all its jobs.
+- **A small job whose GitHub machine dies under it** may leave no answer, which looks the same as a refused one: the real
+  job then goes to ours.
 - It looks only at the organization's machines, not at one added for a single repository (`setup-mac.sh add`).
 - The names of the required checks stay the same: `checks / All checks` and `secret-scan / gitleaks`.
 

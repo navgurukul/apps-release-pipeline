@@ -105,21 +105,42 @@ class Run(unittest.TestCase):
 
 
 class Workflows(unittest.TestCase):
-    """The two workflows that can use our machines, as text: the job must run whatever happens to the one that picks."""
+    """The two workflows that can use our machines, as text: what the real job does when the pick gave no answer."""
 
-    def test_the_job_runs_even_when_the_pick_did_not(self):
+    def each(self):
+        """(the variable, the job that picks, the real job) of each workflow."""
         for name, variable, job in (("checks.yml", "TEST_RUNNER", "all"), ("secret-scan.yml", "HELPER_RUNNER", "gitleaks")):
-            with self.subTest(workflow=name):
-                text = (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
-                picking, running = re.search(rf"\n  pick:\n(.*?)\n  {job}:\n(.*)", text, re.S).groups()
-                self.assertIn(f"if: ${{{{ contains(vars.{variable}, 'self-hosted') }}}}\n", picking)
-                self.assertIn(f"RUNNER: ${{{{ vars.{variable} }}}}\n", picking)
-                self.assertIn(f"echo 'runner={GITHUB}' >>", picking)
-                self.assertIn("continue-on-error: true\n    outputs:", picking)
-                self.assertIn("needs: pick\n    if: ${{ !cancelled() }}\n", running)
-                # GitHub refused the pick, so it refuses this job too: then only our own machine can take it.
-                self.assertIn("runs-on: ${{ fromJSON(needs.pick.outputs.runner || "
-                              f"vars.{variable} || '{GITHUB}') }}}}\n", running)
+            text = (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
+            yield variable, *re.search(rf"\n  pick:\n(.*?\n)\n  {job}:\n(.*)", text, re.S).groups()
+
+    def steps(self, job):
+        return re.split(r"^      - ", job.split("    steps:\n", 1)[1], flags=re.M)[1:]
+
+    def test_only_apps_with_our_machines_pick(self):
+        for variable, picking, _ in self.each():
+            self.assertIn(f"if: ${{{{ contains(vars.{variable}, 'self-hosted') }}}}\n", picking)
+            self.assertIn(f"RUNNER: ${{{{ vars.{variable} }}}}\n", picking)
+
+    def test_refused_by_github_goes_to_our_machine(self):
+        # GitHub refused the pick, so it refuses the real job too: with no answer, the variable says where.
+        for variable, picking, running in self.each():
+            self.assertIn("continue-on-error: true\n    outputs:", picking)
+            self.assertIn(f"needs.pick.outputs.runner || vars.{variable} || '{GITHUB}') }}}}\n", running)
+
+    def test_stuck_or_broken_goes_to_github(self):
+        # The first step has GitHub's as the answer, and every step after it ends before the job's own limit.
+        for _, picking, _ in self.each():
+            self.assertIn("runner: ${{ steps.pick.outputs.runner || steps.started.outputs.runner }}\n", picking)
+            first, *later = self.steps(picking)
+            self.assertIn(f"id: started\n        run: echo 'runner={GITHUB}' >> \"$GITHUB_OUTPUT\"", first)
+            limits = [int(re.search(r"\n        timeout-minutes: (\d+)\n", step).group(1)) for step in later]
+            self.assertTrue(all("\n        continue-on-error: true\n" in step for step in later))
+            self.assertLess(sum(limits) + 1, int(re.search(r"\n    timeout-minutes: (\d+)\n", picking).group(1)))
+
+    def test_cancelled_during_the_pick_is_not_passed(self):
+        # With this condition GitHub marks the real job cancelled, which isn't a pass. Skipped would be one.
+        for _, _, running in self.each():
+            self.assertRegex(running, r"\A    (name: .*\n    )?needs: pick\n(    #.*\n)*    if: \$\{\{ !cancelled\(\) \}\}\n")
 
 
 if __name__ == "__main__":
