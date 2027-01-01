@@ -64,3 +64,8 @@ test("trims tags and drops everything it doesn't know", () => {
   assert.equal(kept.medium, "");
   assert.ok(!("email" in kept));
 });
+
+test("keeps a count that says less, as Noodle's does", () => {
+  const { version: _version, content: _content, ...less } = { ...good, app: "org.navgurukul.noodle", campaign: "noodle_growth" };
+  assert.deepEqual(read(JSON.stringify(less), NOW), { ...less, version: 0, content: "" });
+});

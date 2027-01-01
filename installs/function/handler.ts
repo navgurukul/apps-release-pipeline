@@ -19,6 +19,7 @@ export const APPS = [
   "com.navgurukul.tidbit", // Tidbit
   "org.navgurukul.grammarpower", // Grammar Power
   "org.navgurukul.wordpower", // Word Power
+  "org.navgurukul.noodle", // Noodle: only installs from a shared link, and no version (it is for children)
 ];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

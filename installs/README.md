@@ -73,7 +73,8 @@ A GET to the same address answers 200 while the counter works.
 3. `installs = true` in its row in `registry/apps.toml` and `"counts": true` in `links.html`, once the app's main branch
    counts. The registry check compares the row with `APPS`, and the tests compare it with `links.html`.
 4. Its privacy policy, its own privacy page and Play's Data safety form (Device or other IDs, collected, for Analytics).
-   In an app for children, check Play's Families policy first.
+   In an app for children, check Play's Families policy first, and send less: `src/lib/install-count.ts` in `navgurukul/noodle-expo`
+   counts only installs from a shared link, so it has no `(no link)` line.
 
 ## Where it runs
 
