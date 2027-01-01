@@ -8,10 +8,13 @@ import re
 import subprocess
 import sys
 
-TOOL = r"(?:GitHub\s+)?(?:Claude|Codex|ChatGPT|Copilot|Cursor|Gemini|Devin|Jules)\b(?:[ -][\w.\-]+){0,3}"
-# A co-author line counts only for a tool: people are called Claude and Jules too.
+TOOL = (
+    r"(?:GitHub\s+)?(?:Claude|Codex|ChatGPT|Copilot|Cursor|Gemini|Devin|Jules)\b"
+    r"(?:[ -](?:Code|CLI|Agent|Assistant|Chat|Opus|Sonnet|Haiku|Fable|Pro|Flash|Mini|GPT|AI|v?\d[\w.\-]*)\b){0,4}"
+)
+# A co-author line counts only for a tool: people are called Claude and Jules too, but with a surname or an address.
 COAUTHOR = (
-    r"(?:Claude\s+(?:Code|Opus|Sonnet|Haiku|Fable)\b.*|(?:GitHub\s+)?Copilot\b.*|Codex\b.*|ChatGPT\b.*|Cursor\s+Agent\b.*"
+    r"(?:(?:Claude|Cursor|Gemini|Devin|Jules)|Claude\s+(?:Code|Opus|Sonnet|Haiku|Fable)\b.*|(?:GitHub\s+)?Copilot\b.*|Codex\b.*|ChatGPT\b.*|Cursor\s+Agent\b.*"
     r"|.*<(?:[^>]*@(?:anthropic|openai|cursor)\.com|[^>]*(?:copilot|codex|devin-ai|labs-jules)[^>]*@users\.noreply\.github\.com)>.*)"
 )
 LINE = re.compile(
