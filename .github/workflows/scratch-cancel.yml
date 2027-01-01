@@ -1,6 +1,0 @@
-name: Scratch, to be cancelled
-on: pull_request
-permissions: {}
-jobs:
-  checks:
-    uses: ./.github/workflows/scratch-called.yml

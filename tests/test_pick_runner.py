@@ -137,14 +137,10 @@ class Workflows(unittest.TestCase):
             self.assertTrue(all("\n        continue-on-error: true\n" in step for step in later))
             self.assertLess(sum(limits) + 1, int(re.search(r"\n    timeout-minutes: (\d+)\n", picking).group(1)))
 
-    def test_cancelled_during_the_pick_fails(self):
-        # Skipped would count as passed. It fails on a GitHub machine, since ours may be offline.
+    def test_cancelled_during_the_pick_is_not_passed(self):
+        # With this condition GitHub marks the real job cancelled, which isn't a pass. Skipped would be one.
         for _, _, running in self.each():
-            self.assertIn("    if: ${{ !cancelled() || needs.pick.result == 'cancelled' }}\n", running)
-            self.assertIn("fromJSON(needs.pick.result == 'cancelled' && '\"ubuntu-slim\"' || ", running)
-            first = self.steps(running)[0]
-            self.assertIn("if: ${{ needs.pick.result == 'cancelled' }}\n", first)
-            self.assertIn("exit 1", first)
+            self.assertRegex(running, r"\A    (name: .*\n    )?needs: pick\n(    #.*\n)*    if: \$\{\{ !cancelled\(\) \}\}\n")
 
 
 if __name__ == "__main__":
