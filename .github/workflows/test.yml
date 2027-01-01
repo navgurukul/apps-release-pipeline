@@ -5,6 +5,7 @@ name: Test apps-release-pipeline
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited] # edited: an attribution line taken out of the description
   push:
     branches: [main]
 
