@@ -70,6 +70,7 @@ rules, with no AI in the go/no-go. The rules are Ella's own. What differs from a
 | `registry/apps.toml` | Every app: repo, owners, platform, package, proxy, mode, limits, and the parts it has switched on. |
 | `machines/setup-mac.sh` | Turns a Mac with Apple silicon into one of our own machines for checks. |
 | `installs/` | Referral links: the one format for every app's Play links, a page that makes them, and the counter of the installs each one brings. |
+| [`docs/web-and-windows.md`](docs/web-and-windows.md) | The steps and rules for putting a Kotlin app on the web and the Microsoft Store. |
 
 ### What each app switches on
 
@@ -123,6 +124,9 @@ What this repo's maintainers do: nothing per app. What the app's owner does:
    `mode = "auto"` in the app's row.
 
 The `navgurukul:technical-os` skill in `navgurukul/claude-plugins` walks an owner (or Claude) through this.
+
+**On the web or the Microsoft Store too?** Follow [docs/web-and-windows.md](docs/web-and-windows.md). The release gate covers Play and
+Tauri apps only; a website or a Microsoft Store update is published by the app's owner.
 
 ## The release gate
 
