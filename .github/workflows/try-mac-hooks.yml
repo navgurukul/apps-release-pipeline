@@ -1,0 +1,24 @@
+name: Try the Macs' scripts (temporary)
+on:
+  push:
+    branches: [try-mac-hooks]
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: What this is
+        run: sw_vers; uname -m; /bin/bash --version | head -1
+      - name: The tests, with the Mac's own bash and tools
+        run: |
+          py="$(python3 -c 'import sys; print(sys.executable)')"
+          PATH=/usr/bin:/bin:/usr/sbin:/sbin "$py" -I -m unittest discover -s tests -p 'test_mac_hooks.py' -v
+      - name: The real thing, as the places' own users
+        shell: bash {0}
+        run: bash try.sh
