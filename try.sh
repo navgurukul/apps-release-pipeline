@@ -39,15 +39,29 @@ round() {
   echo "left running: $(ps -U ghr-heavy-1 -o pid=,comm= | wc -l)"
 }
 
-alive() { ps -U $1 -o pid=,ppid=,comm= | tr "\n" ";"; echo; }
+alive() { ps -U $1 -o comm= | grep -c "^sleep\|slow" ; }
+cat > /tmp/job.sh <<'J'
+# A job's leftover, still alive when the clean-up starts, under the same parent as the clean-up.
+case $1 in
+  none) ;;
+  ends-at-once) nohup sleep 300 > /dev/null 2>&1 & ;;
+  ends-slowly) nohup /bin/bash -c 'trap : TERM; while :; do sleep .2; done' > /dev/null 2>&1 & ;;
+esac
+p=$!; sleep .2
+[ -z "$p" ] || kill -0 $p || echo "NOT ALIVE BEFORE"
+/bin/bash --noprofile --norc -e -o pipefail /usr/local/ng-runners/bin/after-shared-job.sh; r=$?
+[ -z "$p" ] || { sleep .1; kill -0 $p 2>/dev/null && echo "STILL ALIVE AFTER"; }
+exit $r
+J
+chmod 644 /tmp/job.sh
 for v in 8bba01d HEAD; do
   cd "$GITHUB_WORKSPACE"; hooks $v; cd /
-  echo "=== $v"
-  echo "- kill with one live and one ended program: "; sleep 30 & /bin/bash -c "kill -TERM $! 99990; echo ended with \$?"
-  for what in "sleep 300" "/bin/bash -c 'trap : TERM; while :; do sleep .2; done'"; do
-    as ghr-heavy-1 /bin/bash -c "nohup $what >/dev/null 2>&1 & sleep .3"
-    echo "- $what | before: $(alive ghr-heavy-1)"
-    as ghr-heavy-1 $GH -x $R/bin/after-shared-job.sh 2>&1 | grep -E "^\++ (kill|sleep|find|exit|df)|left\+="; echo "ended with ${PIPESTATUS[0]} | after: $(alive ghr-heavy-1)"
-    sudo pkill -9 -U ghr-heavy-1; sleep .2
-  done
+  for u in ghr-quick-1 ghr-heavy-1 ghr-heavy-2; do for what in none ends-at-once ends-slowly; do
+    ok=0; bad=0; alive=""
+    for i in $(seq 1 10); do
+      out="$(as $u /bin/bash /tmp/job.sh $what 2>/tmp/err)"; r=$?; [ $r = 0 ] && ok=$((ok+1)) || bad=$((bad+1)); alive="$alive$out"
+      sudo pkill -9 -U $u
+    done
+    echo "=== $v $u $what: passed $ok, failed $bad $alive"
+  done; done
 done

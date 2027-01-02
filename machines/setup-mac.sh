@@ -222,8 +222,8 @@ BEFORE
 #!/bin/bash
 # Runs after every job on a shared machine, as that place's own user, and never fails a job. Stops what the job left
 # running, removes its files, and keeps downloads while there is room.
-# GitHub starts this with "bash -e -o pipefail", where stopping a program that has just ended by itself would end this
-# script and fail the job.
+# GitHub starts this with "bash -e -o pipefail". The list of what is left running also has the ps that made it, which has
+# ended by then. So kill reports an error when nothing else is left, and -e would end this script there and fail the job.
 set +e +o pipefail -u
 me="$(id -un)"
 [[ "$me" =~ ^ghr-(heavy|quick)-[0-9]$ ]] || exit 0

@@ -63,7 +63,8 @@ class Hooks(unittest.TestCase):
         self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
         return ran
 
-    def test_a_program_that_has_just_ended_fails_no_job(self):
+    def test_nothing_left_running_fails_no_job(self):
+        # The list always has the ps that made it, which has ended by the time the script gets to it.
         for place in ("ghr-quick-1", "ghr-heavy-1", "ghr-heavy-2"):
             with self.subTest(place=place):
                 self.user(place)
