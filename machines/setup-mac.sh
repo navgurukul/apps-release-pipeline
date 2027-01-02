@@ -138,7 +138,8 @@ base() {
 #!/bin/bash
 # Runs as the runner's own user after every job: removes the job's files and keeps the downloads.
 # Below 20 GB free it removes those too, and the next job downloads what it needs. Never fails a job.
-set -u
+# GitHub starts this with "bash -e -o pipefail", where one file that can't be removed would end it and fail the job.
+set +e +o pipefail -u
 case "${GITHUB_WORKSPACE:-}" in
   /Users/ghr-*/runner-[0-9]/_work/*) find "$GITHUB_WORKSPACE" -mindepth 1 -delete 2>/dev/null ;;
 esac
@@ -221,7 +222,9 @@ BEFORE
 #!/bin/bash
 # Runs after every job on a shared machine, as that place's own user, and never fails a job. Stops what the job left
 # running, removes its files, and keeps downloads while there is room.
-set -u
+# GitHub starts this with "bash -e -o pipefail". The list of what is left running also has the ps that made it, which has
+# ended by then. So kill reports an error when nothing else is left, and -e would end this script there and fail the job.
+set +e +o pipefail -u
 me="$(id -un)"
 [[ "$me" =~ ^ghr-(heavy|quick)-[0-9]$ ]] || exit 0
 
