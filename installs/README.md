@@ -30,8 +30,8 @@ main.
 starts a new line in the numbers.
 
 **An app's own Share button** isn't a person: it says `utm_source=<app>` and `utm_medium=share`, so its installs have a
-line of their own. Noodle's says `app` and `referral`, so its line is called `app`. Grammar Power and Word Power share a plain
-link, because people read it, and Tidbit shares no link: those installs are in the `(no link)` line.
+line of their own. Noodle's says `app` and `referral`, so its line is called `app`. Grammar Power, Word Power and Kagaz share a
+plain link, because people read it, and Tidbit shares no link: those installs are in the `(no link)` line.
 
 **Referral codes** fit in the same link: a code takes the place of `<who>`. The counter then has a line for each code
 as it is, and the app can read the code when it first opens and send it along at sign-up. Codes can't differ only in
