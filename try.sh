@@ -38,13 +38,16 @@ round() {
   count "$1, one that ignores TERM" ghr-heavy-1 "nohup /bin/bash -c 'trap \"\" TERM; for i in 1 2 3 4 5 6 7 8 9; do sleep 1; done' >/dev/null 2>&1 &"
   echo "left running: $(ps -U ghr-heavy-1 -o pid=,comm= | wc -l)"
 }
-cd "$GITHUB_WORKSPACE"; hooks 8bba01d; cd /
-sudo sed -i '' 's/^  \[ "${#left\[@\]}" -gt 0 \] || break$/echo "round $signal: me $$, list ${left[*]:-none}, still there: $(ps -p "$(echo ${left[*]:-1} | tr " " ,)" -o pid=,comm= | tr "\\n" ";")"; &/' $R/bin/after-shared-job.sh
-sudo sed -i '' 's/^  done < <(ps -U "$(id -u)" -o pid=,ppid=)/  done < <(ps -U "$(id -u)" -o pid=,ppid=,comm= | tee \/tmp\/list-$(id -un) | awk "{print \\$1, \\$2}")/' $R/bin/after-shared-job.sh
-sed -n '10,24p' $R/bin/after-shared-job.sh
-for i in 1 2 3; do as ghr-quick-1 $GH $R/bin/after-shared-job.sh; echo "ended with $?"; cat /tmp/list-ghr-quick-1; done
-echo "--- plain: who is in the list"
-as ghr-heavy-1 $GH -c 'echo me $$; cat < <(ps -U "$(id -u)" -o pid=,ppid=,comm=)'
-echo "--- a slow one that needs more than a second to end"
-cd "$GITHUB_WORKSPACE"; hooks 8bba01d; cd /
-count "OLD, one that ends slowly" ghr-heavy-1 "nohup /bin/bash -c 'trap \"sleep 3; exit\" TERM; while :; do sleep .2; done' >/dev/null 2>&1 &"
+
+alive() { ps -U $1 -o pid=,ppid=,comm= | tr "\n" ";"; echo; }
+for v in 8bba01d HEAD; do
+  cd "$GITHUB_WORKSPACE"; hooks $v; cd /
+  echo "=== $v"
+  echo "- kill with one live and one ended program: "; sleep 30 & /bin/bash -c "kill -TERM $! 99990; echo ended with \$?"
+  for what in "sleep 300" "/bin/bash -c 'trap : TERM; while :; do sleep .2; done'"; do
+    as ghr-heavy-1 /bin/bash -c "nohup $what >/dev/null 2>&1 & sleep .3"
+    echo "- $what | before: $(alive ghr-heavy-1)"
+    as ghr-heavy-1 $GH -x $R/bin/after-shared-job.sh 2>&1 | grep -E "^\++ (kill|sleep|find|exit|df)|left\+="; echo "ended with ${PIPESTATUS[0]} | after: $(alive ghr-heavy-1)"
+    sudo pkill -9 -U ghr-heavy-1; sleep .2
+  done
+done
