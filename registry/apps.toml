@@ -190,3 +190,13 @@ package = "org.navgurukul.noodle"
 installs = true                   # only those from a shared link: it is for children
 proxy = "none"
 gate = "own"                      # not on this pipeline yet: built and released by hand
+
+[apps.kagaz]
+name = "Kagaz"
+repo = "navgurukul/kagaz"
+owners = ["abhishekgupta92"]
+platform = "play"
+package = "org.navgurukul.kagaz"
+installs = false                  # true once its main branch counts
+proxy = "none"
+gate = "own"                      # play-internal.yml in the repo, then production by hand

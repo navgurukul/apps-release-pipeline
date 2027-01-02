@@ -19,6 +19,7 @@ export const APPS = [
   "com.navgurukul.tidbit", // Tidbit
   "org.navgurukul.grammarpower", // Grammar Power
   "org.navgurukul.wordpower", // Word Power
+  "org.navgurukul.kagaz", // Kagaz
   "org.navgurukul.noodle", // Noodle: only installs from a shared link, and no version (it is for children)
 ];
 
