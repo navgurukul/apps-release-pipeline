@@ -39,23 +39,12 @@ round() {
   echo "left running: $(ps -U ghr-heavy-1 -o pid=,comm= | wc -l)"
 }
 cd "$GITHUB_WORKSPACE"; hooks 8bba01d; cd /
-round OLD
-echo "--- the one-line command on the old file"
-ls -l $R/bin/after-shared-job.sh
-sudo sed -i '' 's/^set -u$/set +e +o pipefail -u/' $R/bin/after-shared-job.sh; echo "sed ended with $?"
-ls -l $R/bin/; grep -n '^set' $R/bin/after-shared-job.sh
-round PATCHED
-cp $R/bin/after-shared-job.sh /tmp/patched
-cd "$GITHUB_WORKSPACE"; hooks HEAD; cd /
-echo "--- patched file against what the new setup writes (only comments may differ)"
-diff /tmp/patched $R/bin/after-shared-job.sh
-round NEW
-echo "--- replaced while it runs"
-as ghr-heavy-1 /bin/bash -c "nohup sleep 300 >/dev/null 2>&1 &"
-as ghr-heavy-1 $GH $R/bin/after-shared-job.sh & w=$!
-sleep .5; sudo sed -i '' 's/^# Runs after every job/# RUNS AFTER EVERY JOB/' $R/bin/after-shared-job.sh
-wait $w; echo "the running one ended with $?"
-echo "--- before a job"
-echo '{"repository":{"private":true}}' > /tmp/event.json; chmod 644 /tmp/event.json
-command -v jq; 
-for i in 1 2 3; do as ghr-quick-1 GITHUB_REPOSITORY=navgurukul/crumbs GITHUB_EVENT_PATH=/tmp/event.json $GH $R/bin/before-shared-job.sh; echo "ended with $?"; done
+sudo sed -i '' 's/^  \[ "${#left\[@\]}" -gt 0 \] || break$/echo "round $signal: me $$, list ${left[*]:-none}, still there: $(ps -p "$(echo ${left[*]:-1} | tr " " ,)" -o pid=,comm= | tr "\\n" ";")"; &/' $R/bin/after-shared-job.sh
+sudo sed -i '' 's/^  done < <(ps -U "$(id -u)" -o pid=,ppid=)/  done < <(ps -U "$(id -u)" -o pid=,ppid=,comm= | tee \/tmp\/list-$(id -un) | awk "{print \\$1, \\$2}")/' $R/bin/after-shared-job.sh
+sed -n '10,24p' $R/bin/after-shared-job.sh
+for i in 1 2 3; do as ghr-quick-1 $GH $R/bin/after-shared-job.sh; echo "ended with $?"; cat /tmp/list-ghr-quick-1; done
+echo "--- plain: who is in the list"
+as ghr-heavy-1 $GH -c 'echo me $$; cat < <(ps -U "$(id -u)" -o pid=,ppid=,comm=)'
+echo "--- a slow one that needs more than a second to end"
+cd "$GITHUB_WORKSPACE"; hooks 8bba01d; cd /
+count "OLD, one that ends slowly" ghr-heavy-1 "nohup /bin/bash -c 'trap \"sleep 3; exit\" TERM; while :; do sleep .2; done' >/dev/null 2>&1 &"
