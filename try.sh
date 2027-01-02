@@ -44,8 +44,8 @@ cat > /tmp/job.sh <<'J'
 # A job's leftover, still alive when the clean-up starts, under the same parent as the clean-up.
 case $1 in
   none) ;;
-  ends-at-once) nohup sleep 300 > /dev/null 2>&1 & ;;
-  ends-slowly) nohup /bin/bash -c 'trap : TERM; while :; do sleep .2; done' > /dev/null 2>&1 & ;;
+  ends-at-once) sleep 300 > /dev/null 2>&1 & ;;
+  ends-slowly) /bin/bash -c 'trap : TERM; while :; do sleep .2; done' > /dev/null 2>&1 & ;;
 esac
 p=$!; sleep .2
 [ -z "$p" ] || kill -0 $p || echo "NOT ALIVE BEFORE"
